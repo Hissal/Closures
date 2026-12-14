@@ -509,7 +509,7 @@ Install the `Closures` NuGet package with [NuGetForUnity](https://github.com/Gli
 2. Open **NuGet > Manage NuGet Packages**.
 3. Search for "Closures" and click **Install**.
 
-NuGetForUnity picks the .NET Standard 2.1 build on Unity 2021.2 or later and the .NET Standard 2.0 build on older versions.
+NuGetForUnity picks the .NET Standard 2.1 build on Unity 2021.2 or later, and the .NET Standard 2.0 build on the earlier Unity versions it supports.
 
 Ref closures are not available in Unity, as they require .NET 9 or later.
 
