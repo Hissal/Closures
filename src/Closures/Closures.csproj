@@ -4,7 +4,7 @@
          the SDK ignores TargetFrameworks and builds net10.0 only. -->
     <PropertyGroup>
         <TargetFramework />
-        <TargetFrameworks>net10.0;netstandard2.1;netstandard2.0</TargetFrameworks>
+        <TargetFrameworks>net10.0;net9.0;netstandard2.1;netstandard2.0</TargetFrameworks>
     </PropertyGroup>
 
     <PropertyGroup>
@@ -29,7 +29,7 @@
     </PropertyGroup>
 
     <!-- netstandard reinterprets values through pointers (Reinterpret.cs);
-         net10.0 uses Unsafe.As and stays free of unsafe code. -->
+         net9.0 and net10.0 use Unsafe.As and stay free of unsafe code. -->
     <PropertyGroup Condition="$(TargetFramework.StartsWith('netstandard'))">
         <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     </PropertyGroup>
