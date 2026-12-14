@@ -1,25 +1,14 @@
 ﻿<Project Sdk="Microsoft.NET.Sdk">
 
     <PropertyGroup>
-        <ImplicitUsings>enable</ImplicitUsings>
-        <Nullable>enable</Nullable>
-        <Company>Lassi Harjaluoma</Company>
+        <IsPackable>true</IsPackable>
         <PackageId>Closures</PackageId>
         <Version>1.0.0</Version>
         <Title>Closures</Title>
-        <Authors>Lassi Harjaluoma</Authors>
         <Description>Closure structs that capture state without heap allocations.</Description>
-        <Copyright>Copyright (c) Lassi Harjaluoma 2025.</Copyright>
-        <PackageProjectUrl>https://github.com/Hissal/Closures</PackageProjectUrl>
-        <RepositoryUrl>https://github.com/Hissal/Closures</RepositoryUrl>
-        <RepositoryType>git</RepositoryType>
-        <PackageTags>closure capture closures delegate allocation-free  performance</PackageTags>
-
-        <PackageLicenseExpression>MIT</PackageLicenseExpression>
+        <PackageTags>closure capture closures delegate allocation-free performance</PackageTags>
         <PackageReadmeFile>README.md</PackageReadmeFile>
-
         <PackageIcon>Logo_128x128.png</PackageIcon>
-
         <PackageReleaseNotes>- Conversions to delegates
 - AnonymousClosures (type-erased closures)
 
@@ -27,12 +16,9 @@
 - Removed Add and Remove methods from all closures.
 - Made all closures records and readonly where applicable.
 - Mutating closures no longer have a MutatingBehaviour.</PackageReleaseNotes>
-
-        <LangVersion>latestmajor</LangVersion>
-
-        <Product>Closures</Product>
-
-        <TargetFramework>net9.0</TargetFramework>
+        <GenerateDocumentationFile>true</GenerateDocumentationFile>
+        <!-- Many public members have no XML comments yet (CS1591). -->
+        <NoWarn>$(NoWarn);CS1591</NoWarn>
     </PropertyGroup>
 
     <ItemGroup>
@@ -43,5 +29,5 @@
 
         <None Include="..\..\README.md" Pack="true" PackagePath="README.md" />
     </ItemGroup>
-    
+
 </Project>
