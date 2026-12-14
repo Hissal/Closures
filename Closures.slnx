@@ -1,0 +1,17 @@
+<Solution>
+  <Folder Name="/Solution Items/">
+    <File Path=".gitignore" />
+    <File Path="LICENSE" />
+    <File Path="README.md" />
+  </Folder>
+  <Folder Name="/src/">
+    <Project Path="src/Closures/Closures.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Closures.Tests/Closures.Tests.csproj" />
+  </Folder>
+  <Folder Name="/sandbox/">
+    <Project Path="sandbox/Closures.Benchmarks/Closures.Benchmarks.csproj" />
+    <Project Path="sandbox/Closures.Sandbox/Closures.Sandbox.csproj" />
+  </Folder>
+</Solution>
