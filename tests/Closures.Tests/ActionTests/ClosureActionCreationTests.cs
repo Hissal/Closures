@@ -92,6 +92,7 @@ public class ClosureActionCreationTests {
         });
     }
 
+#if CLOSURES_HAS_REF_CLOSURES
     [Test]
     public void RefClosureAction_CreatesCorrectly() {
         int context = 10;
@@ -142,4 +143,5 @@ public class ClosureActionCreationTests {
             Assert.That(del, Is.EqualTo(action));
         });
     }
+#endif
 }

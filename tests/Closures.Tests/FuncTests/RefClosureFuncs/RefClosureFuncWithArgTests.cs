@@ -1,4 +1,5 @@
-﻿using Closures;
+﻿#if CLOSURES_HAS_REF_CLOSURES
+using Closures;
 
 namespace ClosureTests.FuncTests.RefClosureFuncs;
 
@@ -82,3 +83,4 @@ public class RefClosureFuncWithArgTests {
         Assert.That(result, Is.EqualTo(expected));
     }
 }
+#endif

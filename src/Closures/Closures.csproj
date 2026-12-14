@@ -1,5 +1,12 @@
 ﻿<Project Sdk="Microsoft.NET.Sdk">
 
+    <!-- Clear the single TargetFramework from Directory.Build.props, or
+         the SDK ignores TargetFrameworks and builds net10.0 only. -->
+    <PropertyGroup>
+        <TargetFramework />
+        <TargetFrameworks>net10.0;netstandard2.1;netstandard2.0</TargetFrameworks>
+    </PropertyGroup>
+
     <PropertyGroup>
         <IsPackable>true</IsPackable>
         <PackageId>Closures</PackageId>
@@ -21,11 +28,25 @@
         <NoWarn>$(NoWarn);CS1591</NoWarn>
     </PropertyGroup>
 
+    <!-- netstandard reinterprets values through pointers (Reinterpret.cs);
+         net10.0 uses Unsafe.As and stays free of unsafe code. -->
+    <PropertyGroup Condition="$(TargetFramework.StartsWith('netstandard'))">
+        <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    </PropertyGroup>
+
+    <!-- Compile-time polyfills for newer C# features on netstandard. -->
+    <ItemGroup Condition="$(TargetFramework.StartsWith('netstandard'))">
+        <PackageReference Include="PolySharp">
+            <PrivateAssets>all</PrivateAssets>
+            <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+        </PackageReference>
+    </ItemGroup>
+
     <ItemGroup>
-        <None Update="Logo_128x128.png">
-            <Pack>True</Pack>
-            <PackagePath>Logo_128x128.png</PackagePath>
-        </None>
+        <!-- Include, not Update: pack runs in the cross-targeting outer
+             build, which has no default None items to update. -->
+        <None Remove="Logo_128x128.png" />
+        <None Include="Logo_128x128.png" Pack="true" PackagePath="Logo_128x128.png" />
 
         <None Include="..\..\README.md" Pack="true" PackagePath="README.md" />
     </ItemGroup>

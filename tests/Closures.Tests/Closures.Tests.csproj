@@ -17,8 +17,31 @@
         <Using Include="NUnit.Framework" />
     </ItemGroup>
 
+    <!--
+      Library build to test: net10.0 (default), netstandard2.1 or
+      netstandard2.0, e.g. -p:ClosuresTargetFramework=netstandard2.0.
+      The test project itself always runs on net10.0.
+    -->
+    <PropertyGroup>
+        <ClosuresTargetFramework Condition="'$(ClosuresTargetFramework)' == ''">net10.0</ClosuresTargetFramework>
+        <!-- Ref closures need `allows ref struct`, so only net9.0+ builds have them. -->
+        <DefineConstants Condition="$([MSBuild]::IsTargetFrameworkCompatible('$(ClosuresTargetFramework)', 'net9.0'))">$(DefineConstants);CLOSURES_HAS_REF_CLOSURES</DefineConstants>
+    </PropertyGroup>
+
     <ItemGroup>
-      <ProjectReference Include="..\..\src\Closures\Closures.csproj" />
+      <ProjectReference Include="..\..\src\Closures\Closures.csproj" SetTargetFramework="TargetFramework=$(ClosuresTargetFramework)" />
+    </ItemGroup>
+
+    <!--
+      Lets LibraryTargetFrameworkTest check that the selected library build
+      is the one loaded, e.g. ".NETStandard,Version=v2.0".
+    -->
+    <PropertyGroup>
+        <ClosuresFrameworkName>$([MSBuild]::GetTargetFrameworkIdentifier('$(ClosuresTargetFramework)')),Version=v$([MSBuild]::GetTargetFrameworkVersion('$(ClosuresTargetFramework)', 2))</ClosuresFrameworkName>
+    </PropertyGroup>
+
+    <ItemGroup>
+        <AssemblyMetadata Include="ClosuresFrameworkName" Value="$(ClosuresFrameworkName)" />
     </ItemGroup>
 
 </Project>
