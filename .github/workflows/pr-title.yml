@@ -1,0 +1,51 @@
+name: PR title
+
+# The squash-merge commit takes the PR title, and the release notes are
+# built from those commits, so the title must be a Conventional Commit.
+# See CONTRIBUTING.md.
+on:
+  pull_request:
+    types: [opened, edited, reopened, synchronize]
+
+permissions:
+  pull-requests: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    name: Check PR title
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check Conventional Commit format
+        uses: amannn/action-semantic-pull-request@66e72920af32222769c386d81f89656ebcb6d6d5 # v6.1.4
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        with:
+          types: |
+            feat
+            fix
+            perf
+            refactor
+            docs
+            test
+            build
+            ci
+            chore
+            revert
+            style
+          subjectPattern: ^(?![A-Z]).*[^.]$
+          subjectPatternError: >-
+            The description "{subject}" in "{title}" must start with a
+            lowercase letter and must not end with a period.
+
+      - name: Check title length
+        env:
+          TITLE: ${{ github.event.pull_request.title }}
+        run: |
+          if [ "${#TITLE}" -gt 72 ]; then
+            echo "::error::The PR title is ${#TITLE} characters long; the limit is 72."
+            exit 1
+          fi

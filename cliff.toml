@@ -1,0 +1,51 @@
+# git-cliff configuration: renders the GitHub release notes from the
+# commits since the previous release. See CONTRIBUTING.md for the commit
+# convention and https://git-cliff.org/docs/configuration for the format.
+
+[changelog]
+# The release title already names the version, so there is no heading.
+header = ""
+body = """
+{% for group, commits in commits | group_by(attribute="group") %}
+### {{ group | striptags | trim }}
+{% for commit in commits %}
+- {% if commit.scope %}**{{ commit.scope }}:** {% endif %}\
+{{ commit.message | split(pat="\n") | first | trim | upper_first }}\
+{% endfor %}
+{% endfor %}
+"""
+footer = ""
+trim = true
+
+[git]
+conventional_commits = true
+# Keep commits that are not Conventional Commits (everything from before
+# the convention); they land under "Other changes".
+filter_unconventional = false
+split_commits = false
+protect_breaking_commits = true
+commit_preprocessors = [
+  # Link "(#12)" to its pull request.
+  { pattern = '\(#([0-9]+)\)', replace = "([#${1}](https://github.com/Hissal/Closures/pull/${1}))" },
+]
+# The HTML comments order the groups and are stripped when rendered.
+commit_parsers = [
+  { field = "breaking", pattern = "true", group = "<!-- 00 -->Breaking changes" },
+  { message = "^feat(\\(.*\\))?!?:", group = "<!-- 01 -->Features" },
+  { message = "^fix(\\(.*\\))?!?:", group = "<!-- 02 -->Bug fixes" },
+  { message = "^perf(\\(.*\\))?!?:", group = "<!-- 03 -->Performance" },
+  { message = "^refactor(\\(.*\\))?!?:", group = "<!-- 04 -->Refactoring" },
+  { message = "^style(\\(.*\\))?!?:", group = "<!-- 05 -->Style" },
+  { message = "^docs(\\(.*\\))?!?:", group = "<!-- 06 -->Documentation" },
+  { message = "^test(\\(.*\\))?!?:", group = "<!-- 07 -->Tests" },
+  { message = "^build(\\(.*\\))?!?:", group = "<!-- 08 -->Build" },
+  { message = "^ci(\\(.*\\))?!?:", group = "<!-- 09 -->CI" },
+  { message = "^chore(\\(.*\\))?!?:", group = "<!-- 10 -->Chore" },
+  { message = "^revert(\\(.*\\))?!?:", group = "<!-- 11 -->Reverts" },
+  { message = ".*", group = "<!-- 12 -->Other changes" },
+]
+filter_commits = false
+# Release tags have no "v" prefix: 1.1.0, 1.1.0-preview.1.
+tag_pattern = "^[0-9]+\\.[0-9]+\\.[0-9]+(-.+)?$"
+topo_order = false
+sort_commits = "newest"

@@ -2,9 +2,12 @@
   <Folder Name="/Solution Items/">
     <File Path=".github/dependabot.yml" />
     <File Path=".github/workflows/ci.yml" />
+    <File Path=".github/workflows/pr-title.yml" />
     <File Path=".github/workflows/release.yml" />
     <File Path=".editorconfig" />
     <File Path=".gitignore" />
+    <File Path="cliff.toml" />
+    <File Path="CONTRIBUTING.md" />
     <File Path="Directory.Build.props" />
     <File Path="Directory.Packages.props" />
     <File Path="global.json" />
