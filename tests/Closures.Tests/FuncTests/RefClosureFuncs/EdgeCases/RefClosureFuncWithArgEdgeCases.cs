@@ -20,7 +20,7 @@ public class RefClosureFuncWithArgEdgeCases {
     public void RefClosureFuncWithArg_NullDelegate_Invoke_Throws() {
         int context = 5;
         Assert.Throws<NullReferenceException>(() => {
-            var closure = RefClosure.Func(ref context, (FuncWithRefContext<int, int, int>)null);
+            var closure = RefClosure.Func(ref context, (FuncWithRefContext<int, int, int>)null!);
             closure.Invoke(42);
         });
     }
@@ -29,10 +29,7 @@ public class RefClosureFuncWithArgEdgeCases {
     public void RefClosureFuncWithArg_ExceptionDuringInvocation_Throws() {
         int context = 5;
         Assert.Throws<InvalidOperationException>(() => {
-            var closure = RefClosure.Func(ref context, (ref int ctx, int arg) => {
-                throw new InvalidOperationException("Test exception");
-                return 2;
-            });
+            var closure = RefClosure.Func(ref context, int (ref int ctx, int arg) => throw new InvalidOperationException("Test exception"));
             closure.Invoke(42);
         });
     }
@@ -40,10 +37,7 @@ public class RefClosureFuncWithArgEdgeCases {
     [Test]
     public void RefClosureFuncWithArg_ExceptionDuringInvocation_TryCatch_CatchesThrownException() {
         int context = 5;
-        var closure = RefClosure.Func(ref context, (ref int ctx, int arg) => {
-            throw new InvalidOperationException("Test exception");
-            return 2;
-        });
+        var closure = RefClosure.Func(ref context, int (ref int ctx, int arg) => throw new InvalidOperationException("Test exception"));
         try {
             closure.Invoke(42);
             Assert.Fail("Exception was not thrown");

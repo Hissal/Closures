@@ -23,7 +23,7 @@ public class ClosureFuncEdgeCases {
     public void ClosureFunc_NullDelegate_Invoke_Throws() {
         int context = 5;
         Assert.Throws<NullReferenceException>(() => {
-            var closure = Closure.Func<int, int>(context, (Func<int, int>)null);
+            var closure = Closure.Func<int, int>(context, (Func<int, int>)null!);
             closure.Invoke();
         });
     }

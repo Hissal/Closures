@@ -23,7 +23,7 @@ public class ClosureFuncWithArgEdgeCases {
     public void ClosureFuncWithArg_NullDelegate_Invoke_DoesNotThrow() {
         int context = 5;
         Assert.Throws<NullReferenceException>(() => {
-            var closure = Closure.Func(context, (Func<int, int, int>)null);
+            var closure = Closure.Func(context, (Func<int, int, int>)null!);
             closure.Invoke(42);
         });
     }

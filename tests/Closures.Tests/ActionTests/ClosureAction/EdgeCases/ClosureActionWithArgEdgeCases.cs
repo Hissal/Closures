@@ -14,7 +14,7 @@ public class ClosureActionWithArgEdgeCases {
     public void ClosureActionWithArg_NullContext_Invoke_DoesNotThrow() {
         TestClass? testContext = null;
         Assert.DoesNotThrow(() => {
-            var closure = Closure.Action(testContext, (TestClass ctx, int arg) => Assert.That(ctx, Is.Null, "Context should be null"));
+            var closure = Closure.Action(testContext, (TestClass? ctx, int arg) => Assert.That(ctx, Is.Null, "Context should be null"));
             closure.Invoke(42);
         }, "Closure with null context should not throw an exception");
     }
@@ -23,7 +23,7 @@ public class ClosureActionWithArgEdgeCases {
     public void ClosureActionWithArg_NullDelegate_Invoke_Throws() {
         int context = 5;
         Assert.Throws<NullReferenceException>(() => {
-            var closure = Closure.Action(context, (Action<int, int>)null);
+            var closure = Closure.Action(context, (Action<int, int>)null!);
             closure.Invoke(42);
         }, "Closure with null delegate should not throw an exception");
     }

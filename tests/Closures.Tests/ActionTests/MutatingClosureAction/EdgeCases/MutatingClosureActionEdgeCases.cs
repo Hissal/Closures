@@ -24,7 +24,7 @@ public class MutatingClosureActionEdgeCases {
     public void MutatingClosureAction_NullDelegate_Invoke_Throws() {
         int context = 5;
         Assert.Throws<NullReferenceException>(() => {
-            var closure = MutatingClosure.Action(context, (RefAction<int>)null);
+            var closure = MutatingClosure.Action(context, (RefAction<int>)null!);
             closure.Invoke();
         }, "Closure with null delegate should not throw an exception");
     }
@@ -58,18 +58,32 @@ public class MutatingClosureActionEdgeCases {
         int taskCount = 10;
 
         int callSum = 0;
+        // Every invocation gets a ref to the same stored context, and ctx++ is
+        // not atomic, so serialise the handler body to keep the test deterministic.
+        var gate = new object();
+        // The first two invocations wait for each other inside the handler, before
+        // the lock, so at least two calls are in flight at once whatever the
+        // scheduler does. The timeout keeps a missing partner from hanging the run.
+        using var overlap = new Barrier(2);
+        int entered = 0;
 
         void Handler(ref int ctx) {
-            Interlocked.Add(ref callSum, 1);
-            ctx++;
-            Assert.That(ctx, Is.EqualTo(callSum), "Context should match call sum after each invocation");
+            if (Interlocked.Increment(ref entered) <= 2 && !overlap.SignalAndWait(TimeSpan.FromSeconds(5))) {
+                Assert.Fail("Invocations did not overlap");
+            }
+
+            lock (gate) {
+                callSum++;
+                ctx++;
+                Assert.That(ctx, Is.EqualTo(callSum), "Context should match call sum after each invocation");
+            }
         }
 
         var closure = MutatingClosure.Action(context, Handler);
         var tasks = new List<Task>();
 
         for (int i = 0; i < taskCount; i++) {
-            tasks.Add(Task.Run(() => closure.Invoke()));
+            tasks.Add(Task.Factory.StartNew(() => closure.Invoke(), TaskCreationOptions.LongRunning));
         }
 
         Task.WaitAll(tasks.ToArray());

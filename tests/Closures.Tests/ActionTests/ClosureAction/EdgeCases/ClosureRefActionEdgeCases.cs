@@ -12,7 +12,7 @@ public class ClosureRefActionEdgeCases {
     public void ClosureRefAction_NullContext_Invoke_DoesNotThrow() {
         TestClass? testContext = null;
         Assert.DoesNotThrow(() => {
-            var closure = Closure.RefAction(testContext, (TestClass ctx, ref int arg) => Assert.That(ctx, Is.Null, "Context should be null"));
+            var closure = Closure.RefAction(testContext, (TestClass? ctx, ref int arg) => Assert.That(ctx, Is.Null, "Context should be null"));
             int arg = 42;
             closure.Invoke(ref arg);
         }, "Closure with null context should not throw an exception");

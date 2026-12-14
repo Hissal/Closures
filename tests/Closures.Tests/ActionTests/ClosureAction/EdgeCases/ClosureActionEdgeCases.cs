@@ -23,7 +23,7 @@ public class ClosureActionEdgeCases {
     public void ClosureAction_NullDelegate_Invoke_Throws() {
         int context = 5;
         Assert.Throws<NullReferenceException>(() => {
-            var closure = Closure.Action<int>(context, (Action<int>)null);
+            var closure = Closure.Action<int>(context, (Action<int>)null!);
             closure.Invoke();
         }, "Closure with null delegate should throw an exception");
     }
