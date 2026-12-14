@@ -22,7 +22,7 @@ public class MutatingClosureRefFuncEdgeCases {
     public void MutatingClosureRefFunc_NullDelegate_Invoke_Throws() {
         int context = 5;
         Assert.Throws<NullReferenceException>(() => {
-            var closure = MutatingClosure.RefFunc<int, int, int>(context, (RefFunc<int, int, int>)null);
+            var closure = MutatingClosure.RefFunc<int, int, int>(context, (RefFunc<int, int, int>)null!);
             int arg = 42;
             closure.Invoke(arg);
         });
@@ -68,7 +68,7 @@ public class MutatingClosureRefFuncEdgeCases {
     [Test]
     public void MutatingClosureRefFunc_NullRefArgument_Invoke_DoesNotThrow() {
         string? context = "ctx";
-        var closure = MutatingClosure.RefFunc<string?, string?, string?>(context, (ref string ctx, ref string? arg) => arg ?? ctx);
+        var closure = MutatingClosure.RefFunc<string?, string?, string?>(context, (ref string? ctx, ref string? arg) => arg ?? ctx);
         string? arg = null;
         Assert.DoesNotThrow(() => {
             closure.Invoke(ref arg);
@@ -93,12 +93,17 @@ public class MutatingClosureRefFuncEdgeCases {
         int taskCount = 10;
 
         int callSum = 0;
+        // Every invocation gets a ref to the same stored context, and ctx++ is
+        // not atomic, so serialise the handler body to keep the test deterministic.
+        var gate = new object();
 
         int Handler(ref int ctx, ref int arg) {
-            Interlocked.Add(ref callSum, 1);
-            ctx++;
-            Assert.That(ctx, Is.EqualTo(callSum), "Context should match call sum after each invocation");
-            return ctx;
+            lock (gate) {
+                callSum++;
+                ctx++;
+                Assert.That(ctx, Is.EqualTo(callSum), "Context should match call sum after each invocation");
+                return ctx;
+            }
         }
 
         var closure = MutatingClosure.RefFunc<int, int, int>(context, Handler);

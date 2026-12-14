@@ -21,7 +21,7 @@ public class MutatingClosureFuncWithArgEdgeCases {
     public void MutatingClosureFuncWithArg_NullDelegate_Invoke_Throws() {
         int context = 5;
         Assert.Throws<NullReferenceException>(() => {
-            var closure = MutatingClosure.Func<int, int, int>(context, (FuncWithRefContext<int, int, int>)null);
+            var closure = MutatingClosure.Func<int, int, int>(context, (FuncWithRefContext<int, int, int>)null!);
             closure.Invoke(42);
         });
     }
@@ -67,12 +67,17 @@ public class MutatingClosureFuncWithArgEdgeCases {
         int taskCount = 10;
 
         int callSum = 0;
+        // Every invocation gets a ref to the same stored context, and ctx++ is
+        // not atomic, so serialise the handler body to keep the test deterministic.
+        var gate = new object();
 
         int Handler(ref int ctx, int arg) {
-            Interlocked.Add(ref callSum, 1);
-            ctx++;
-            Assert.That(ctx, Is.EqualTo(callSum), "Context should match call sum after each invocation");
-            return ctx;
+            lock (gate) {
+                callSum++;
+                ctx++;
+                Assert.That(ctx, Is.EqualTo(callSum), "Context should match call sum after each invocation");
+                return ctx;
+            }
         }
 
         var closure = MutatingClosure.Func<int, int, int>(context, Handler);

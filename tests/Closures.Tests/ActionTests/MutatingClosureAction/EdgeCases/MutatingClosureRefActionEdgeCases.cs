@@ -24,7 +24,7 @@ public class MutatingClosureRefActionEdgeCases {
     public void MutatingClosureRefAction_NullDelegate_Invoke_DoesNotThrow() {
         int context = 5;
         Assert.Throws<NullReferenceException>(() => {
-            var closure = MutatingClosure.RefAction(context, (RefAction<int, int>)null);
+            var closure = MutatingClosure.RefAction(context, (RefAction<int, int>)null!);
             int arg = 42;
             closure.Invoke(arg);
         }, "Closure with null delegate should not throw an exception");
@@ -98,11 +98,16 @@ public class MutatingClosureRefActionEdgeCases {
         int taskCount = 10;
 
         int callSum = 0;
+        // Every invocation gets a ref to the same stored context, and ctx++ is
+        // not atomic, so serialise the handler body to keep the test deterministic.
+        var gate = new object();
 
         void Handler(ref int ctx, ref int arg) {
-            Interlocked.Add(ref callSum, 1);
-            ctx++;
-            Assert.That(ctx, Is.EqualTo(callSum), "Context should match call sum after each invocation");
+            lock (gate) {
+                callSum++;
+                ctx++;
+                Assert.That(ctx, Is.EqualTo(callSum), "Context should match call sum after each invocation");
+            }
         }
 
         var closure = MutatingClosure.RefAction<int, int>(context, Handler);

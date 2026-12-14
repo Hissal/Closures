@@ -23,7 +23,7 @@ public class MutatingClosureActionWithArgEdgeCases {
     public void MutatingClosureActionWithArg_NullDelegate_Invoke_Throws() {
         int context = 5;
         Assert.Throws<NullReferenceException>(() => {
-            var closure = MutatingClosure.Action(context, (ActionWithRefContext<int, int>)null);
+            var closure = MutatingClosure.Action(context, (ActionWithRefContext<int, int>)null!);
             closure.Invoke(42);
         }, "Closure with null delegate should not throw an exception");
     }
@@ -65,16 +65,20 @@ public class MutatingClosureActionWithArgEdgeCases {
 
     [Test]
     public void MutatingClosureActionWithArg_ConcurrentInvoke_SharesContextAcrossThreads() {
-        // TODO: the ref ctx across multiple threads is not safe since it passes the same reference to all
         int context = 0;
         int taskCount = 10;
 
         int callSum = 0;
+        // Every invocation gets a ref to the same stored context, and ctx++ is
+        // not atomic, so serialise the handler body to keep the test deterministic.
+        var gate = new object();
 
         void Handler(ref int ctx, int arg) {
-            Interlocked.Add(ref callSum, 1);
-            ctx++;
-            Assert.That(ctx, Is.EqualTo(callSum), "Context should match call sum after each invocation");
+            lock (gate) {
+                callSum++;
+                ctx++;
+                Assert.That(ctx, Is.EqualTo(callSum), "Context should match call sum after each invocation");
+            }
         }
 
         var closure = MutatingClosure.Action<int, int>(context, Handler);

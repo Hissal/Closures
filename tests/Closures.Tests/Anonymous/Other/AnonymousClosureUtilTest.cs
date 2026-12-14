@@ -22,7 +22,7 @@ public class AnonymousClosureUtilTest {
 
     class DummyAnonymousClosure : IAnonymousClosure {
         public AnonymousValue Context { get; init; }
-        public Delegate Delegate { get; init; }
+        public required Delegate Delegate { get; init; }
         public MutatingBehaviour MutatingBehaviour { get; init; }
 
         public bool Is<TClosureType>() where TClosureType : IClosure {
