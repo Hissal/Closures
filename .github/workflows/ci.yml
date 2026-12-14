@@ -5,6 +5,9 @@ on:
     branches: [master]
   pull_request:
   workflow_dispatch:
+  # release.yml calls this workflow so a release is built, tested and
+  # packed exactly like CI.
+  workflow_call:
 
 permissions:
   contents: read
