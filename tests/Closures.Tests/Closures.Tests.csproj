@@ -22,7 +22,7 @@
     </ItemGroup>
 
     <ItemGroup>
-      <ProjectReference Include="..\Closures\Closures.csproj" />
+      <ProjectReference Include="..\..\src\Closures\Closures.csproj" />
     </ItemGroup>
 
 </Project>
