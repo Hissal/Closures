@@ -16,13 +16,7 @@
         <PackageTags>closure capture closures delegate allocation-free performance</PackageTags>
         <PackageReadmeFile>README.md</PackageReadmeFile>
         <PackageIcon>Logo_128x128.png</PackageIcon>
-        <PackageReleaseNotes>- Conversions to delegates
-- AnonymousClosures (type-erased closures)
-
-- Old AnonymousClosure changed now to CustomClosure
-- Removed Add and Remove methods from all closures.
-- Made all closures records and readonly where applicable.
-- Mutating closures no longer have a MutatingBehaviour.</PackageReleaseNotes>
+        <PackageReleaseNotes>https://github.com/Hissal/Closures/releases</PackageReleaseNotes>
         <GenerateDocumentationFile>true</GenerateDocumentationFile>
         <!-- Many public members have no XML comments yet (CS1591). -->
         <NoWarn>$(NoWarn);CS1591</NoWarn>
