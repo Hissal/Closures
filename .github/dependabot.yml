@@ -4,6 +4,10 @@ updates:
     directory: /
     schedule:
       interval: weekly
+    # Conventional Commit titles: "build(deps): bump ..." (CONTRIBUTING.md).
+    commit-message:
+      prefix: build
+      include: scope
     groups:
       nuget-minor-and-patch:
         update-types:
@@ -14,6 +18,10 @@ updates:
     directory: /
     schedule:
       interval: weekly
+    # Conventional Commit titles: "ci(deps): bump ..." (CONTRIBUTING.md).
+    commit-message:
+      prefix: ci
+      include: scope
     groups:
       github-actions-minor-and-patch:
         update-types:

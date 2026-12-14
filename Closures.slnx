@@ -1,12 +1,12 @@
 <Solution>
   <Folder Name="/Solution Items/">
     <File Path=".github/dependabot.yml" />
+    <File Path=".release-please-manifest.json" />
     <File Path=".github/workflows/ci.yml" />
     <File Path=".github/workflows/pr-title.yml" />
     <File Path=".github/workflows/release.yml" />
     <File Path=".editorconfig" />
     <File Path=".gitignore" />
-    <File Path="cliff.toml" />
     <File Path="CONTRIBUTING.md" />
     <File Path="Directory.Build.props" />
     <File Path="Directory.Packages.props" />
@@ -14,6 +14,7 @@
     <File Path="LICENSE" />
     <File Path="nuget.config" />
     <File Path="README.md" />
+    <File Path="release-please-config.json" />
     <File Path="RELEASING.md" />
   </Folder>
   <Folder Name="/src/">

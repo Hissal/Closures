@@ -41,7 +41,10 @@ jobs:
             The description "{subject}" in "{title}" must start with a
             lowercase letter and must not end with a period.
 
+      # Dependabot titles name the package and both versions, so they
+      # can run past 72 characters; their format is checked above.
       - name: Check title length
+        if: ${{ github.event.pull_request.user.login != 'dependabot[bot]' }}
         env:
           TITLE: ${{ github.event.pull_request.title }}
         run: |

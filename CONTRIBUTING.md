@@ -33,8 +33,10 @@ ci: add NuGet release workflow with trusted publishing
 feat!: drop the netstandard2.0 target
 ```
 
-Release notes group the titles by type: breaking changes, features, bug
-fixes and performance come first.
+release-please turns the titles into the version bump and the release
+notes: `feat` is a minor bump, `fix` a patch bump and `!` a major bump, and
+`test`, `ci`, `chore` and `style` are left out of the notes. Dependabot titles
+its PRs `build(deps): ...` and `ci(deps): ...`.
 
 ## Branch names
 
