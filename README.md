@@ -1,3 +1,5 @@
+[![CI](https://github.com/Hissal/Closures/actions/workflows/ci.yml/badge.svg)](https://github.com/Hissal/Closures/actions/workflows/ci.yml)
+
 # Closures
 Closure structs that capture a context and a delegate that is invoked with the given context.
 
