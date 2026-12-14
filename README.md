@@ -24,7 +24,7 @@ Or by using the .NET CLI:
 dotnet add package Closures
 ```
 
-Supported target frameworks: .NET 10 (`net10.0`), .NET Standard 2.1 and .NET Standard 2.0.
+Supported target frameworks: .NET 10 (`net10.0`), .NET 9 (`net9.0`), .NET Standard 2.1 and .NET Standard 2.0.
 
 For Unity refer to the [Unity](#unity) section.
 
