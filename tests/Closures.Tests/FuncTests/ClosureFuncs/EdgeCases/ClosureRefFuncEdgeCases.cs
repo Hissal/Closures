@@ -12,7 +12,7 @@ public class ClosureRefFuncEdgeCases {
     public void ClosureRefFunc_NullContext_Invoke_DoesNotThrow() {
         TestClass? testContext = null;
         Assert.DoesNotThrow(() => {
-            var closure = Closure.RefFunc<TestClass?, int, int>(testContext, (TestClass ctx, ref int arg) => ctx == null ? arg : ctx.Value + arg);
+            var closure = Closure.RefFunc<TestClass?, int, int>(testContext, (TestClass? ctx, ref int arg) => ctx == null ? arg : ctx.Value + arg);
             int arg = 42;
             closure.Invoke(arg);
         });
@@ -22,7 +22,7 @@ public class ClosureRefFuncEdgeCases {
     public void ClosureRefFunc_NullDelegate_Invoke_DoesNotThrow() {
         int context = 5;
         Assert.Throws<NullReferenceException>(() => {
-            var closure = Closure.RefFunc<int, int, int>(context, (RefFuncWithNormalContext<int, int, int>)null);
+            var closure = Closure.RefFunc<int, int, int>(context, (RefFuncWithNormalContext<int, int, int>)null!);
             int arg = 42;
             closure.Invoke(arg);
         });
@@ -68,7 +68,7 @@ public class ClosureRefFuncEdgeCases {
     [Test]
     public void ClosureRefFunc_NullRefArgument_Invoke_DoesNotThrow() {
         string? context = "ctx";
-        var closure = Closure.RefFunc<string?, string?, string?>(context, (string ctx, ref string? arg) => arg ?? ctx);
+        var closure = Closure.RefFunc<string?, string?, string?>(context, (string? ctx, ref string? arg) => arg ?? ctx);
         string? arg = null;
         Assert.DoesNotThrow(() => {
             closure.Invoke(ref arg);

@@ -23,7 +23,7 @@ public class RefClosureRefActionEdgeCases {
     public void RefClosureRefAction_NullDelegate_Invoke_DoesNotThrow() {
         int context = 5;
         Assert.Throws<NullReferenceException>(() => {
-            var closure = RefClosure.RefAction(ref context, (RefAction<int, int>)null);
+            var closure = RefClosure.RefAction(ref context, (RefAction<int, int>)null!);
             int arg = 42;
             closure.Invoke(arg);
         }, "Closure with null delegate should not throw an exception");

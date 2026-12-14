@@ -20,7 +20,7 @@ public class RefClosureFuncEdgeCases {
     public void RefClosureFunc_NullDelegate_Invoke_Throws() {
         int context = 5;
         Assert.Throws<NullReferenceException>(() => {
-            var closure = RefClosure.Func(ref context, (RefFunc<int, int>)null);
+            var closure = RefClosure.Func(ref context, (RefFunc<int, int>)null!);
             closure.Invoke();
         });
     }
@@ -29,10 +29,7 @@ public class RefClosureFuncEdgeCases {
     public void RefClosureFunc_ExceptionDuringInvocation_Throws() {
         int context = 5;
         Assert.Throws<InvalidOperationException>(() => {
-            var closure = RefClosure.Func(ref context, (ref int ctx) => {
-                throw new InvalidOperationException("Test exception");
-                return 2;
-            });
+            var closure = RefClosure.Func(ref context, int (ref int ctx) => throw new InvalidOperationException("Test exception"));
             closure.Invoke();
         });
     }
@@ -40,10 +37,7 @@ public class RefClosureFuncEdgeCases {
     [Test]
     public void RefClosureFunc_ExceptionDuringInvocation_TryCatch_CatchesThrownException() {
         int context = 5;
-        var closure = RefClosure.Func(ref context, (ref int ctx) => {
-            throw new InvalidOperationException("Test exception");
-            return 2;
-        });
+        var closure = RefClosure.Func(ref context, int (ref int ctx) => throw new InvalidOperationException("Test exception"));
         try {
             closure.Invoke();
             Assert.Fail("Exception was not thrown");
