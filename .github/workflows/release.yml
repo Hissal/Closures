@@ -42,6 +42,10 @@ jobs:
     permissions:
       contents: read
     uses: ./.github/workflows/ci.yml
+    with:
+      # Build the tagged commit, not whatever master points at by the
+      # time this run gets to it.
+      ref: ${{ needs.release-please.outputs.tag_name }}
 
   publish:
     name: Publish to nuget.org

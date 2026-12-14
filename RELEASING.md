@@ -20,11 +20,14 @@ push to `master`:
    `.nupkg` and `.snupkg` to nuget.org and attaches both to the GitHub
    release.
 
-A release PR appears only once `master` has a `feat`, `fix` or `deps` commit
-since the last release; commits of other types join the next one. `feat`
-bumps the minor version and `fix` bumps the patch version. A `!` or a
-`BREAKING CHANGE:` footer bumps the major version. `test`, `ci`, `chore` and
-`style` commits are left out of the notes. The settings live in
+Any `feat`, `fix`, `perf`, `revert`, `refactor`, `docs` or `build` commit
+since the last release opens or updates the release PR. `feat` bumps the
+minor version, a `!` or a `BREAKING CHANGE:` footer bumps the major version,
+and the rest bump the patch version. `test`, `ci`, `chore` and `style`
+commits never cause a release and are left out of the notes. That includes
+Dependabot's PRs, titled `chore(deps): ...` for NuGet (every NuGet
+dependency here is test, benchmark or build-time only) and `ci(deps): ...`
+for GitHub Actions. The settings live in
 [`release-please-config.json`](release-please-config.json).
 
 Publishing uses NuGet trusted publishing: the workflow trades a GitHub OIDC
@@ -57,8 +60,12 @@ token for an API key that lives one hour, so no API key is stored in the repo.
 3. Merge the release PR. In the Actions tab, watch the **Release** run tag
    the release, create the GitHub release and publish to nuget.org.
 
-A failed publish can be rerun from the Actions tab: the push uses
-`--skip-duplicate`, so packages already on nuget.org are skipped.
+If the build or publish fails, fix the cause and use **Re-run failed jobs**
+on that run, not **Re-run all jobs**. Re-running the release-please job finds
+the release PR already labelled `autorelease: tagged`, so it creates no
+release. The build and publish jobs are then skipped, and the run turns green
+with nothing published. The push uses `--skip-duplicate`, so packages already
+on nuget.org are skipped on a rerun.
 
 ### Changing a merged commit's notes
 

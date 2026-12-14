@@ -12,7 +12,6 @@
     { "type": "refactor", "section": "Code Refactoring" },
     { "type": "docs", "section": "Documentation" },
     { "type": "build", "section": "Build System" },
-    { "type": "deps", "section": "Dependencies" },
     { "type": "test", "section": "Tests", "hidden": true },
     { "type": "ci", "section": "Continuous Integration", "hidden": true },
     { "type": "chore", "section": "Miscellaneous Chores", "hidden": true },

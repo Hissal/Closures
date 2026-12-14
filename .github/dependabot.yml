@@ -4,9 +4,10 @@ updates:
     directory: /
     schedule:
       interval: weekly
-    # Conventional Commit titles: "build(deps): bump ..." (CONTRIBUTING.md).
+    # "chore(deps): bump ..." (CONTRIBUTING.md). Every NuGet dependency is
+    # test, benchmark or build-time only, so these updates never release.
     commit-message:
-      prefix: build
+      prefix: chore
       include: scope
     groups:
       nuget-minor-and-patch:

@@ -34,9 +34,12 @@ feat!: drop the netstandard2.0 target
 ```
 
 release-please turns the titles into the version bump and the release
-notes: `feat` is a minor bump, `fix` a patch bump and `!` a major bump, and
-`test`, `ci`, `chore` and `style` are left out of the notes. Dependabot titles
-its PRs `build(deps): ...` and `ci(deps): ...`.
+notes. Any `feat`, `fix`, `perf`, `revert`, `refactor`, `docs` or `build`
+commit opens or updates the release PR. `feat` bumps the minor version, `!`
+or a `BREAKING CHANGE:` footer bumps the major version, and the rest bump
+the patch version. `test`, `ci`, `chore` and `style` never cause a release
+and are left out of the notes. Dependabot titles its PRs `chore(deps): ...`
+(NuGet) and `ci(deps): ...` (GitHub Actions), so they never release.
 
 ## Branch names
 
