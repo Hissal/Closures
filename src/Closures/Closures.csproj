@@ -24,10 +24,14 @@
 - Made all closures records and readonly where applicable.
 - Mutating closures no longer have a MutatingBehaviour.</PackageReleaseNotes>
         <GenerateDocumentationFile>true</GenerateDocumentationFile>
-        <!-- netstandard reinterprets values through pointers (Reinterpret.cs). -->
-        <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
         <!-- Many public members have no XML comments yet (CS1591). -->
         <NoWarn>$(NoWarn);CS1591</NoWarn>
+    </PropertyGroup>
+
+    <!-- netstandard reinterprets values through pointers (Reinterpret.cs);
+         net10.0 uses Unsafe.As and stays free of unsafe code. -->
+    <PropertyGroup Condition="$(TargetFramework.StartsWith('netstandard'))">
+        <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     </PropertyGroup>
 
     <!-- Compile-time polyfills for newer C# features on netstandard. -->
