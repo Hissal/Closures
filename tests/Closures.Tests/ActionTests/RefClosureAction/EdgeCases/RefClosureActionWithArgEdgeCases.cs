@@ -1,4 +1,5 @@
-﻿using Closures;
+﻿#if CLOSURES_HAS_REF_CLOSURES
+using Closures;
 
 namespace ClosureTests.ActionTests.RefClosureAction.EdgeCases;
 
@@ -76,3 +77,4 @@ public class RefClosureActionWithArgEdgeCases {
     }
 
 }
+#endif

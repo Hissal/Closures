@@ -1,4 +1,5 @@
-﻿using Closures;
+﻿#if CLOSURES_HAS_REF_CLOSURES
+using Closures;
 
 namespace ClosureTests.FuncTests.RefClosureFuncs.EdgeCases;
 
@@ -101,3 +102,4 @@ public class RefClosureRefFuncEdgeCases {
         Assert.That(context, Is.EqualTo("set"));
     }
 }
+#endif

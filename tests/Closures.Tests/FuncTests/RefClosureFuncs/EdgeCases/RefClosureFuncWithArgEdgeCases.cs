@@ -1,4 +1,5 @@
-﻿using Closures;
+﻿#if CLOSURES_HAS_REF_CLOSURES
+using Closures;
 
 namespace ClosureTests.FuncTests.RefClosureFuncs.EdgeCases;
 
@@ -81,3 +82,4 @@ public class RefClosureFuncWithArgEdgeCases {
         Assert.That(context, Is.EqualTo(expected), "Context should be modified by the closure");
     }
 }
+#endif
