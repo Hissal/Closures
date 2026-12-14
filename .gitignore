@@ -480,9 +480,3 @@ $RECYCLE.BIN/
 # JetBrains Rider (kept from the previous .gitignore)
 riderModule.iml
 /_ReSharper.Caches/
-
-# Unity project: the .NET template above ignores *.meta, *.rsp and
-# packages/ folders, which a Unity project must track
-!/Closures.Unity/**/*.meta
-!/Closures.Unity/**/*.rsp
-!/Closures.Unity/Packages/*

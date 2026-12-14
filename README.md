@@ -24,7 +24,9 @@ Or by using the .NET CLI:
 dotnet add package Closures
 ```
 
-For unity refer to the [Unity](#unity) section.
+Supported target frameworks: .NET 10 (`net10.0`), .NET Standard 2.1 and .NET Standard 2.0.
+
+For Unity refer to the [Unity](#unity) section.
 
 ## Benchmark Results
 
@@ -501,14 +503,18 @@ This way, you can pass the closure as a delegate to the `Fire` method of the `Bu
 capturing the context of the `Gun` instance allowing for modification of its state without unnecessary heap allocations.
 
 ## Unity
-Requires Unity 2022.2 or later. 
+Install the `Closures` NuGet package with [NuGetForUnity](https://github.com/GlitchEnzo/NuGetForUnity):
 
-Ref closures are not supported in Unity.
+1. Install NuGetForUnity by following the instructions in its README.
+2. Open **NuGet > Manage NuGet Packages**.
+3. Search for "Closures" and click **Install**.
 
-Install via git url:
-```bash
-https://github.com/Hissal/Closures.git?path=Closures.Unity/Assets/Closures
-```
+NuGetForUnity picks the .NET Standard 2.1 build on Unity 2021.2 or later and the .NET Standard 2.0 build on older versions.
+
+Ref closures are not available in Unity, as they require .NET 9 or later.
+
+> **Note:** The git URL install (`https://github.com/Hissal/Closures.git?path=Closures.Unity/Assets/Closures`) is no longer available.
+> If you installed Closures that way, remove that package from the Unity Package Manager and install it with NuGetForUnity instead.
 
 ## License
 This project is licensed under the MIT License.
