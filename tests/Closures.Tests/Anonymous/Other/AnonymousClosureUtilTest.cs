@@ -121,20 +121,20 @@ public class AnonymousClosureUtilTest {
         return AnonymousClosureUtil.ShouldThrow(ex, ExceptionHandlingPolicy.HandleExpected);
     }
 
-    [TestCase(typeof(InvalidOperationException), ExpectedResult = false)]
-    [TestCase(typeof(InvalidCastException), ExpectedResult = false)]
-    [TestCase(typeof(ArgumentException), ExpectedResult = false)]
-    [TestCase(typeof(MissingMethodException), ExpectedResult = false)]
-    public bool ShouldThrow_HandleNone_Works(Type exceptionType) {
-        var ex = (Exception)Activator.CreateInstance(exceptionType, "testex")!;
-        return AnonymousClosureUtil.ShouldThrow(ex, ExceptionHandlingPolicy.HandleNone);
-    }
-
     [TestCase(typeof(InvalidOperationException), ExpectedResult = true)]
     [TestCase(typeof(InvalidCastException), ExpectedResult = true)]
     [TestCase(typeof(ArgumentException), ExpectedResult = true)]
     [TestCase(typeof(MissingMethodException), ExpectedResult = true)]
-    public bool ShouldThrow_HandleAll_Works(Type exceptionType) {
+    public bool ShouldThrow_HandleNone_ThrowsEverything(Type exceptionType) {
+        var ex = (Exception)Activator.CreateInstance(exceptionType, "testex")!;
+        return AnonymousClosureUtil.ShouldThrow(ex, ExceptionHandlingPolicy.HandleNone);
+    }
+
+    [TestCase(typeof(InvalidOperationException), ExpectedResult = false)]
+    [TestCase(typeof(InvalidCastException), ExpectedResult = false)]
+    [TestCase(typeof(ArgumentException), ExpectedResult = false)]
+    [TestCase(typeof(MissingMethodException), ExpectedResult = false)]
+    public bool ShouldThrow_HandleAll_ThrowsNothing(Type exceptionType) {
         var ex = (Exception)Activator.CreateInstance(exceptionType, "testex")!;
         return AnonymousClosureUtil.ShouldThrow(ex, ExceptionHandlingPolicy.HandleAll);
     }

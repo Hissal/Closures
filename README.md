@@ -222,7 +222,7 @@ AnonymousClosure anon = closure.AsAnonymous();
 You can invoke anonymous closures using their `Invoke` or `TryInvoke` methods. The `TryInvoke` methods return a `Result` or `Result<T>` indicating success or failure, and allow you to specify an `ExceptionHandlingPolicy` to control how exceptions are handled.
 
 ```csharp
-var result = anonFunc.TryInvoke<int>(ExceptionHandlingPoilicy.HandleExpected); // Returns Result<int>
+var result = anonFunc.TryInvoke<int>(ExceptionHandlingPolicy.HandleExpected); // Returns Result<int>
 if (result.IsSuccess) {
     Console.WriteLine(result.Value);
 }
