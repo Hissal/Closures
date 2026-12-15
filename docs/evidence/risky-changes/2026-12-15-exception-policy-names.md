@@ -28,7 +28,7 @@ None.
 Both policies now behave as named. Anyone who passed one of them explicitly and relied on the swapped behaviour sees the opposite behaviour; no public caller does.
 
 ## Approval
-approval pending
+Owner (@Hissal): approved on 2026-12-15 for swapping HandleAll and HandleNone to match their names, released as a non-breaking fix.
 
 ## Post-ship check
 There is no telemetry. After release, watch the repository's issues for reports of `TryInvoke` throwing, or no longer throwing, under an explicit policy.
