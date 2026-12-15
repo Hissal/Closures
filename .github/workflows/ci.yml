@@ -5,6 +5,14 @@ on:
     branches: [master]
   pull_request:
   workflow_dispatch:
+  # release.yml calls this workflow so a release is built, tested and
+  # packed exactly like CI.
+  workflow_call:
+    inputs:
+      ref:
+        description: Tag or commit to build. Empty builds the triggering commit.
+        type: string
+        default: ''
 
 permissions:
   contents: read
@@ -25,13 +33,21 @@ jobs:
     name: Build, test and pack
     runs-on: ubuntu-latest
     steps:
+      # Only release.yml passes a ref (the release tag). On every other
+      # trigger inputs.ref is empty and checkout keeps its default.
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.ref }}
 
+      # global.json pins the SDK that builds everything; 9.0.x adds the
+      # .NET 9 runtime the net9.0 test run executes on. setup-dotnet
+      # installs both, and global.json still selects the SDK.
       - name: Set up .NET
         uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
           global-json-file: global.json
+          dotnet-version: 9.0.x
 
       - name: Cache NuGet packages
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -45,22 +61,72 @@ jobs:
         run: dotnet restore Closures.slnx
 
       - name: Build
+        id: build
         run: dotnet build Closures.slnx -c Release --no-restore
 
+      # The tests run once per library target. ClosuresTargetFramework
+      # picks the Closures.dll build the test project references, so each
+      # run rebuilds the tests against it. For net9.0 the test project
+      # targets net9.0 as well, so it runs on the .NET 9 runtime; that
+      # changes its restore and output path, so each build restores and
+      # dotnet test gets the same property. Every run goes ahead even if
+      # an earlier one failed; any failed run still fails the job.
       # global.json selects Microsoft.Testing.Platform, so dotnet test
       # takes MTP options: --solution, --report-trx and so on.
-      - name: Test
-        run: >-
-          dotnet test --solution Closures.slnx -c Release --no-build
-          --report-trx
-          --results-directory artifacts/test-results
+      - name: Test against net10.0
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        run: |
+          dotnet build tests/Closures.Tests -c Release -p:ClosuresTargetFramework=net10.0
+          dotnet test --solution Closures.slnx -c Release --no-build -p:ClosuresTargetFramework=net10.0 --report-trx --results-directory artifacts/test-results/net10.0
 
-      - name: Upload test results
-        if: ${{ !cancelled() }}
+      - name: Upload test results (net10.0)
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: test-results
-          path: artifacts/test-results
+          name: test-results-net10.0
+          path: artifacts/test-results/net10.0
+          if-no-files-found: warn
+
+      - name: Test against net9.0
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        run: |
+          dotnet build tests/Closures.Tests -c Release -p:ClosuresTargetFramework=net9.0
+          dotnet test --solution Closures.slnx -c Release --no-build -p:ClosuresTargetFramework=net9.0 --report-trx --results-directory artifacts/test-results/net9.0
+
+      - name: Upload test results (net9.0)
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: test-results-net9.0
+          path: artifacts/test-results/net9.0
+          if-no-files-found: warn
+
+      - name: Test against netstandard2.1
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        run: |
+          dotnet build tests/Closures.Tests -c Release -p:ClosuresTargetFramework=netstandard2.1
+          dotnet test --solution Closures.slnx -c Release --no-build -p:ClosuresTargetFramework=netstandard2.1 --report-trx --results-directory artifacts/test-results/netstandard2.1
+
+      - name: Upload test results (netstandard2.1)
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: test-results-netstandard2.1
+          path: artifacts/test-results/netstandard2.1
+          if-no-files-found: warn
+
+      - name: Test against netstandard2.0
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        run: |
+          dotnet build tests/Closures.Tests -c Release -p:ClosuresTargetFramework=netstandard2.0
+          dotnet test --solution Closures.slnx -c Release --no-build -p:ClosuresTargetFramework=netstandard2.0 --report-trx --results-directory artifacts/test-results/netstandard2.0
+
+      - name: Upload test results (netstandard2.0)
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: test-results-netstandard2.0
+          path: artifacts/test-results/netstandard2.0
           if-no-files-found: warn
 
       - name: Pack

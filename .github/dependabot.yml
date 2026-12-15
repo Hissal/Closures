@@ -4,6 +4,11 @@ updates:
     directory: /
     schedule:
       interval: weekly
+    # "chore(deps): bump ..." (CONTRIBUTING.md). Every NuGet dependency is
+    # test, benchmark or build-time only, so these updates never release.
+    commit-message:
+      prefix: chore
+      include: scope
     groups:
       nuget-minor-and-patch:
         update-types:
@@ -14,6 +19,10 @@ updates:
     directory: /
     schedule:
       interval: weekly
+    # Conventional Commit titles: "ci(deps): bump ..." (CONTRIBUTING.md).
+    commit-message:
+      prefix: ci
+      include: scope
     groups:
       github-actions-minor-and-patch:
         update-types:

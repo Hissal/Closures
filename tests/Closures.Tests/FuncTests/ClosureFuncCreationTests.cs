@@ -86,6 +86,7 @@ public class ClosureFuncCreationTests {
         });
     }
 
+#if CLOSURES_HAS_REF_CLOSURES
     [Test]
     public void RefClosureFunc_CreatesCorrectly() {
         int context = 10;
@@ -136,4 +137,5 @@ public class ClosureFuncCreationTests {
             Assert.That(del, Is.EqualTo(func));
         });
     }
+#endif
 }

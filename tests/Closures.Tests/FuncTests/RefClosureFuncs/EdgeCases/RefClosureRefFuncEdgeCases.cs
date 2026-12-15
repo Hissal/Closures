@@ -1,4 +1,5 @@
-﻿using Closures;
+﻿#if CLOSURES_HAS_REF_CLOSURES
+using Closures;
 
 namespace ClosureTests.FuncTests.RefClosureFuncs.EdgeCases;
 
@@ -8,9 +9,9 @@ public class RefClosureRefFuncEdgeCases {
 
     [Test]
     public void RefClosureRefFunc_NullContext_Invoke_DoesNotThrow() {
-        string context = null;
+        string? context = null;
         Assert.DoesNotThrow(() => {
-            var closure = RefClosure.RefFunc(ref context, (ref string ctx, ref int arg) => ctx);
+            var closure = RefClosure.RefFunc(ref context, (ref string? ctx, ref int arg) => ctx);
             int arg = 0;
             closure.Invoke(arg);
         });
@@ -20,7 +21,7 @@ public class RefClosureRefFuncEdgeCases {
     public void RefClosureRefFunc_NullDelegate_Invoke_Throws() {
         string context = "abc";
         Assert.Throws<NullReferenceException>(() => {
-            var closure = RefClosure.RefFunc(ref context, (RefFunc<string, int, string>)null);
+            var closure = RefClosure.RefFunc(ref context, (RefFunc<string, int, string>)null!);
             int arg = 0;
             closure.Invoke(arg);
         });
@@ -31,10 +32,7 @@ public class RefClosureRefFuncEdgeCases {
         string context = "abc";
         int arg = 0;
         Assert.Throws<InvalidOperationException>(() => {
-            var closure = RefClosure.RefFunc(ref context, (ref string ctx, ref int arg) => {
-                throw new InvalidOperationException("fail");
-                return 2;
-            });
+            var closure = RefClosure.RefFunc(ref context, int (ref string ctx, ref int arg) => throw new InvalidOperationException("fail"));
             closure.Invoke(arg);
         });
     }
@@ -43,10 +41,7 @@ public class RefClosureRefFuncEdgeCases {
     public void RefClosureRefFunc_ExceptionDuringInvocation_TryCatch_CatchesThrownException() {
         string context = "abc";
         int arg = 0;
-        var closure = RefClosure.RefFunc(ref context, (ref string ctx, ref int arg) => {
-            throw new InvalidOperationException("fail");
-            return 2;
-        });
+        var closure = RefClosure.RefFunc(ref context, int (ref string ctx, ref int arg) => throw new InvalidOperationException("fail"));
         try {
             closure.Invoke(arg);
             Assert.Fail("Exception was not thrown");
@@ -84,8 +79,8 @@ public class RefClosureRefFuncEdgeCases {
     [Test]
     public void RefClosureRefFunc_NullRefArg_SettingValue_ModifiesOriginalRef() {
         string context = "abc";
-        var closure = RefClosure.RefFunc(ref context, (ref string ctx, ref string arg) => arg = "changed");
-        string arg = null;
+        var closure = RefClosure.RefFunc(ref context, (ref string ctx, ref string? arg) => arg = "changed");
+        string? arg = null;
         closure.Invoke(ref arg);
         Assert.That(arg, Is.EqualTo("changed"));
     }
@@ -94,10 +89,11 @@ public class RefClosureRefFuncEdgeCases {
     
     [Test]
     public void RefClosureRefFunc_NullContext_Invoke_SetsValueToOriginalContext() {
-        string context = null;
-        var closure = RefClosure.RefFunc(ref context, (ref string ctx, ref int arg) => ctx = "set");
+        string? context = null;
+        var closure = RefClosure.RefFunc(ref context, (ref string? ctx, ref int arg) => ctx = "set");
         int arg = 0;
         closure.Invoke(arg);
         Assert.That(context, Is.EqualTo("set"));
     }
 }
+#endif

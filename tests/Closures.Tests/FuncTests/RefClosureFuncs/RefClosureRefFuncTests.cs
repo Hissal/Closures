@@ -1,4 +1,5 @@
-﻿using Closures;
+﻿#if CLOSURES_HAS_REF_CLOSURES
+using Closures;
 
 namespace ClosureTests.FuncTests.RefClosureFuncs;
 
@@ -94,7 +95,6 @@ public class RefClosureRefFuncTests {
         int context = 5;
         int expected = 7;
         var closure = RefClosure.RefFunc(ref context, (ref int ctx, ref int a) => ctx += 2);
-        int arg = 0;
         context = expected;
         Assert.That(closure.Context, Is.EqualTo(expected));
         Assert.That(closure.RefContext, Is.EqualTo(expected));
@@ -111,3 +111,4 @@ public class RefClosureRefFuncTests {
         Assert.That(result, Is.EqualTo(expected));
     }
 }
+#endif

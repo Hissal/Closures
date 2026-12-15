@@ -1,4 +1,5 @@
-﻿using Closures;
+﻿#if CLOSURES_HAS_REF_CLOSURES
+using Closures;
 
 namespace ClosureTests.ActionTests.RefClosureAction;
 
@@ -88,3 +89,4 @@ public class RefClosureActionTests {
     //     Assert.That(context, Is.EqualTo(expected));
     // }
 }
+#endif

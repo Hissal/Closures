@@ -22,7 +22,7 @@ public class MutatingClosureRefFuncEdgeCases {
     public void MutatingClosureRefFunc_NullDelegate_Invoke_Throws() {
         int context = 5;
         Assert.Throws<NullReferenceException>(() => {
-            var closure = MutatingClosure.RefFunc<int, int, int>(context, (RefFunc<int, int, int>)null);
+            var closure = MutatingClosure.RefFunc<int, int, int>(context, (RefFunc<int, int, int>)null!);
             int arg = 42;
             closure.Invoke(arg);
         });
@@ -68,7 +68,7 @@ public class MutatingClosureRefFuncEdgeCases {
     [Test]
     public void MutatingClosureRefFunc_NullRefArgument_Invoke_DoesNotThrow() {
         string? context = "ctx";
-        var closure = MutatingClosure.RefFunc<string?, string?, string?>(context, (ref string ctx, ref string? arg) => arg ?? ctx);
+        var closure = MutatingClosure.RefFunc<string?, string?, string?>(context, (ref string? ctx, ref string? arg) => arg ?? ctx);
         string? arg = null;
         Assert.DoesNotThrow(() => {
             closure.Invoke(ref arg);
@@ -93,19 +93,33 @@ public class MutatingClosureRefFuncEdgeCases {
         int taskCount = 10;
 
         int callSum = 0;
+        // Every invocation gets a ref to the same stored context, and ctx++ is
+        // not atomic, so serialise the handler body to keep the test deterministic.
+        var gate = new object();
+        // The first two invocations wait for each other inside the handler, before
+        // the lock, so at least two calls are in flight at once whatever the
+        // scheduler does. The timeout keeps a missing partner from hanging the run.
+        using var overlap = new Barrier(2);
+        int entered = 0;
 
         int Handler(ref int ctx, ref int arg) {
-            Interlocked.Add(ref callSum, 1);
-            ctx++;
-            Assert.That(ctx, Is.EqualTo(callSum), "Context should match call sum after each invocation");
-            return ctx;
+            if (Interlocked.Increment(ref entered) <= 2 && !overlap.SignalAndWait(TimeSpan.FromSeconds(5))) {
+                Assert.Fail("Invocations did not overlap");
+            }
+
+            lock (gate) {
+                callSum++;
+                ctx++;
+                Assert.That(ctx, Is.EqualTo(callSum), "Context should match call sum after each invocation");
+                return ctx;
+            }
         }
 
         var closure = MutatingClosure.RefFunc<int, int, int>(context, Handler);
         var tasks = new List<Task>();
 
         for (int i = 0; i < taskCount; i++) {
-            tasks.Add(Task.Run(() => closure.Invoke(0)));
+            tasks.Add(Task.Factory.StartNew(() => closure.Invoke(0), TaskCreationOptions.LongRunning));
         }
 
         Task.WaitAll(tasks.ToArray());

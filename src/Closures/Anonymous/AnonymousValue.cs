@@ -1,9 +1,4 @@
-﻿#if UNITY_2022_2_OR_NEWER
-using Unity.Collections.LowLevel.Unsafe;
-#else
-using System.Runtime.CompilerServices;
-#endif
-using System.Runtime.InteropServices;
+﻿using System.Runtime.InteropServices;
 
 namespace Closures.Anonymous;
 
@@ -85,47 +80,25 @@ public struct AnonymousValue : IEquatable<AnonymousValue> {
     /// <typeparam name="T">Type of the value</typeparam>
     /// <returns></returns>
     public static AnonymousValue From<T>(T value) where T : notnull {
-#if UNITY_2022_2_OR_NEWER
         return typeof(T) switch {
-            { } t when t == typeof(char) => Char(UnsafeUtility.As<T, char>(ref value)),
-            { } t when t == typeof(bool) => Bool(UnsafeUtility.As<T, bool>(ref value)),
+            { } t when t == typeof(char) => Char(Reinterpret.As<T, char>(value)),
+            { } t when t == typeof(bool) => Bool(Reinterpret.As<T, bool>(value)),
 
-            { } t when t == typeof(byte) => Byte(UnsafeUtility.As<T, byte>(ref value)),
-            { } t when t == typeof(sbyte) => SByte(UnsafeUtility.As<T, sbyte>(ref value)),
-            { } t when t == typeof(short) => Short(UnsafeUtility.As<T, short>(ref value)),
-            { } t when t == typeof(ushort) => UShort(UnsafeUtility.As<T, ushort>(ref value)),
-            { } t when t == typeof(int) => Int(UnsafeUtility.As<T, int>(ref value)),
-            { } t when t == typeof(uint) => UInt(UnsafeUtility.As<T, uint>(ref value)),
-            { } t when t == typeof(long) => Long(UnsafeUtility.As<T, long>(ref value)),
-            { } t when t == typeof(ulong) => ULong(UnsafeUtility.As<T, ulong>(ref value)),
+            { } t when t == typeof(byte) => Byte(Reinterpret.As<T, byte>(value)),
+            { } t when t == typeof(sbyte) => SByte(Reinterpret.As<T, sbyte>(value)),
+            { } t when t == typeof(short) => Short(Reinterpret.As<T, short>(value)),
+            { } t when t == typeof(ushort) => UShort(Reinterpret.As<T, ushort>(value)),
+            { } t when t == typeof(int) => Int(Reinterpret.As<T, int>(value)),
+            { } t when t == typeof(uint) => UInt(Reinterpret.As<T, uint>(value)),
+            { } t when t == typeof(long) => Long(Reinterpret.As<T, long>(value)),
+            { } t when t == typeof(ulong) => ULong(Reinterpret.As<T, ulong>(value)),
 
-            { } t when t == typeof(float) => Float(UnsafeUtility.As<T, float>(ref value)),
-            { } t when t == typeof(double) => Double(UnsafeUtility.As<T, double>(ref value)),
-            { } t when t == typeof(decimal) => Decimal(UnsafeUtility.As<T, decimal>(ref value)),
+            { } t when t == typeof(float) => Float(Reinterpret.As<T, float>(value)),
+            { } t when t == typeof(double) => Double(Reinterpret.As<T, double>(value)),
+            { } t when t == typeof(decimal) => Decimal(Reinterpret.As<T, decimal>(value)),
 
             _ => Unknown(value)
         };
-#else
-        return typeof(T) switch {
-            { } t when t == typeof(char) => Char(Unsafe.As<T, char>(ref value)),
-            { } t when t == typeof(bool) => Bool(Unsafe.As<T, bool>(ref value)),
-
-            { } t when t == typeof(byte) => Byte(Unsafe.As<T, byte>(ref value)),
-            { } t when t == typeof(sbyte) => SByte(Unsafe.As<T, sbyte>(ref value)),
-            { } t when t == typeof(short) => Short(Unsafe.As<T, short>(ref value)),
-            { } t when t == typeof(ushort) => UShort(Unsafe.As<T, ushort>(ref value)),
-            { } t when t == typeof(int) => Int(Unsafe.As<T, int>(ref value)),
-            { } t when t == typeof(uint) => UInt(Unsafe.As<T, uint>(ref value)),
-            { } t when t == typeof(long) => Long(Unsafe.As<T, long>(ref value)),
-            { } t when t == typeof(ulong) => ULong(Unsafe.As<T, ulong>(ref value)),
-
-            { } t when t == typeof(float) => Float(Unsafe.As<T, float>(ref value)),
-            { } t when t == typeof(double) => Double(Unsafe.As<T, double>(ref value)),
-            { } t when t == typeof(decimal) => Decimal(Unsafe.As<T, decimal>(ref value)),
-
-            _ => Unknown(value)
-        };
-#endif
     }
     
     /// <summary>
@@ -142,25 +115,24 @@ public struct AnonymousValue : IEquatable<AnonymousValue> {
     /// <exception cref="InvalidCastException">Thrown if the stored value does not match type <typeparamref name="T"/></exception>
     /// <exception cref="NullReferenceException">Thrown if the value is null</exception>
     public T As<T>() {
-#if UNITY_2022_2_OR_NEWER
         if (ValueType.IsOrReference<T>()) {
             return ValueType switch {
-                ValueType.Char => UnsafeUtility.As<char, T>(ref charValue),
-                ValueType.Bool => UnsafeUtility.As<bool, T>(ref boolValue),
+                ValueType.Char => Reinterpret.As<char, T>(charValue),
+                ValueType.Bool => Reinterpret.As<bool, T>(boolValue),
 
-                ValueType.Byte => UnsafeUtility.As<byte, T>(ref byteValue),
-                ValueType.SByte => UnsafeUtility.As<sbyte, T>(ref sbyteValue),
-                ValueType.Short => UnsafeUtility.As<short, T>(ref shortValue),
-                ValueType.UShort => UnsafeUtility.As<ushort, T>(ref ushortValue),
-                ValueType.Int => UnsafeUtility.As<int, T>(ref intValue),
-                ValueType.UInt => UnsafeUtility.As<uint, T>(ref uintValue),
-                ValueType.Long => UnsafeUtility.As<long, T>(ref longValue),
+                ValueType.Byte => Reinterpret.As<byte, T>(byteValue),
+                ValueType.SByte => Reinterpret.As<sbyte, T>(sbyteValue),
+                ValueType.Short => Reinterpret.As<short, T>(shortValue),
+                ValueType.UShort => Reinterpret.As<ushort, T>(ushortValue),
+                ValueType.Int => Reinterpret.As<int, T>(intValue),
+                ValueType.UInt => Reinterpret.As<uint, T>(uintValue),
+                ValueType.Long => Reinterpret.As<long, T>(longValue),
 
-                ValueType.ULong => UnsafeUtility.As<ulong, T>(ref ulongValue),
+                ValueType.ULong => Reinterpret.As<ulong, T>(ulongValue),
 
-                ValueType.Float => UnsafeUtility.As<float, T>(ref floatValue),
-                ValueType.Double => UnsafeUtility.As<double, T>(ref doubleValue),
-                ValueType.Decimal => UnsafeUtility.As<decimal, T>(ref decimalValue),
+                ValueType.Float => Reinterpret.As<float, T>(floatValue),
+                ValueType.Double => Reinterpret.As<double, T>(doubleValue),
+                ValueType.Decimal => Reinterpret.As<decimal, T>(decimalValue),
 
                 ValueType.Reference => unknownValue switch {
                     T t => t,
@@ -170,35 +142,6 @@ public struct AnonymousValue : IEquatable<AnonymousValue> {
                 _ => InvalidCast()
             };
         }
-#else
-        if (ValueType.IsOrReference<T>()) {
-            return ValueType switch {
-                ValueType.Char => Unsafe.As<char, T>(ref charValue),
-                ValueType.Bool => Unsafe.As<bool, T>(ref boolValue),
-
-                ValueType.Byte => Unsafe.As<byte, T>(ref byteValue),
-                ValueType.SByte => Unsafe.As<sbyte, T>(ref sbyteValue),
-                ValueType.Short => Unsafe.As<short, T>(ref shortValue),
-                ValueType.UShort => Unsafe.As<ushort, T>(ref ushortValue),
-                ValueType.Int => Unsafe.As<int, T>(ref intValue),
-                ValueType.UInt => Unsafe.As<uint, T>(ref uintValue),
-                ValueType.Long => Unsafe.As<long, T>(ref longValue),
-
-                ValueType.ULong => Unsafe.As<ulong, T>(ref ulongValue),
-
-                ValueType.Float => Unsafe.As<float, T>(ref floatValue),
-                ValueType.Double => Unsafe.As<double, T>(ref doubleValue),
-                ValueType.Decimal => Unsafe.As<decimal, T>(ref decimalValue),
-
-                ValueType.Reference => unknownValue switch {
-                    T t => t,
-                    null => throw new NullReferenceException("AnonymousValue is null."),
-                    _ => InvalidCast()
-                },
-                _ => InvalidCast()
-            };
-        }
-#endif
 
         return InvalidCast();
 

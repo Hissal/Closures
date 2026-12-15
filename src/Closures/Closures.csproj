@@ -1,33 +1,48 @@
 ﻿<Project Sdk="Microsoft.NET.Sdk">
 
+    <!-- Clear the single TargetFramework from Directory.Build.props, or
+         the SDK ignores TargetFrameworks and builds net10.0 only. -->
+    <PropertyGroup>
+        <TargetFramework/>
+        <TargetFrameworks>net10.0;net9.0;netstandard2.1;netstandard2.0</TargetFrameworks>
+    </PropertyGroup>
+
     <PropertyGroup>
         <IsPackable>true</IsPackable>
         <PackageId>Closures</PackageId>
-        <Version>1.0.0</Version>
+        <Version>1.1.0</Version>
         <Title>Closures</Title>
         <Description>Closure structs that capture state without heap allocations.</Description>
         <PackageTags>closure capture closures delegate allocation-free performance</PackageTags>
         <PackageReadmeFile>README.md</PackageReadmeFile>
         <PackageIcon>Logo_128x128.png</PackageIcon>
-        <PackageReleaseNotes>- Conversions to delegates
-- AnonymousClosures (type-erased closures)
-
-- Old AnonymousClosure changed now to CustomClosure
-- Removed Add and Remove methods from all closures.
-- Made all closures records and readonly where applicable.
-- Mutating closures no longer have a MutatingBehaviour.</PackageReleaseNotes>
+        <PackageReleaseNotes>https://github.com/Hissal/Closures/releases</PackageReleaseNotes>
         <GenerateDocumentationFile>true</GenerateDocumentationFile>
         <!-- Many public members have no XML comments yet (CS1591). -->
         <NoWarn>$(NoWarn);CS1591</NoWarn>
     </PropertyGroup>
 
-    <ItemGroup>
-        <None Update="Logo_128x128.png">
-            <Pack>True</Pack>
-            <PackagePath>Logo_128x128.png</PackagePath>
-        </None>
+    <!-- netstandard reinterprets values through pointers (Reinterpret.cs);
+         net9.0 and net10.0 use Unsafe.As and stay free of unsafe code. -->
+    <PropertyGroup Condition="$(TargetFramework.StartsWith('netstandard'))">
+        <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    </PropertyGroup>
 
-        <None Include="..\..\README.md" Pack="true" PackagePath="README.md" />
+    <!-- Compile-time polyfills for newer C# features on netstandard. -->
+    <ItemGroup Condition="$(TargetFramework.StartsWith('netstandard'))">
+        <PackageReference Include="PolySharp">
+            <PrivateAssets>all</PrivateAssets>
+            <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+        </PackageReference>
+    </ItemGroup>
+
+    <ItemGroup>
+        <!-- Include, not Update: pack runs in the cross-targeting outer
+             build, which has no default None items to update. -->
+        <None Remove="Logo_128x128.png"/>
+        <None Include="Logo_128x128.png" Pack="true" PackagePath="Logo_128x128.png"/>
+
+        <None Include="..\..\README.md" Pack="true" PackagePath="README.md"/>
     </ItemGroup>
 
 </Project>

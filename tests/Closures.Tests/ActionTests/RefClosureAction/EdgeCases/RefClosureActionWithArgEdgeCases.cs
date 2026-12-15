@@ -1,4 +1,5 @@
-﻿using Closures;
+﻿#if CLOSURES_HAS_REF_CLOSURES
+using Closures;
 
 namespace ClosureTests.ActionTests.RefClosureAction.EdgeCases;
 
@@ -21,7 +22,7 @@ public class RefClosureActionWithArgEdgeCases {
     public void RefClosureActionWithArg_NullDelegate_Invoke_DoesNotThrow() {
         int context = 5;
         Assert.Throws<NullReferenceException>(() => {
-            var closure = RefClosure.Action(ref context, (ActionWithRefContext<int, int>)null);
+            var closure = RefClosure.Action(ref context, (ActionWithRefContext<int, int>)null!);
             closure.Invoke(42);
         }, "Closure with null delegate should not throw an exception");
     }
@@ -76,3 +77,4 @@ public class RefClosureActionWithArgEdgeCases {
     }
 
 }
+#endif
