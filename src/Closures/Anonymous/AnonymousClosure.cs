@@ -12,8 +12,16 @@ public enum MutatingBehaviour : byte {
 /// Policy for handling exceptions during delegate invocation.
 /// </summary>
 public enum ExceptionHandlingPolicy : byte {
+    /// <summary>
+    /// Return a failed result for the exceptions an invocation with the wrong
+    /// delegate type raises (<see cref="InvalidOperationException"/>,
+    /// <see cref="InvalidCastException"/> and <see cref="ArgumentException"/>),
+    /// and rethrow any other exception.
+    /// </summary>
     HandleExpected,
+    /// <summary>Return a failed result for every exception; never rethrow.</summary>
     HandleAll,
+    /// <summary>Rethrow every exception; never return a failed result.</summary>
     HandleNone
 }
 

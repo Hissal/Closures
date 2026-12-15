@@ -343,6 +343,27 @@ public class AnonymousClosureTests {
     
     // Anonymous Tests
 
+    // Exception handling policies
+    [Test]
+    public void AnonymousClosure_TryInvoke_HandleAll_ReturnsFailure_WhenDelegateThrows() {
+        Action<int> action = _ => throw new TimeoutException("fail");
+        var closure = AnonymousClosure.Create(AnonymousValue.From(1), action);
+
+        var result = closure.TryInvoke(ExceptionHandlingPolicy.HandleAll);
+
+        Assert.Multiple(() => {
+            Assert.That(result.IsSuccess, Is.False);
+            Assert.That(result.Exception, Is.TypeOf<TimeoutException>());
+        });
+    }
+
+    [Test]
+    public void AnonymousClosure_TryInvoke_HandleNone_Throws_WhenInvokedAsWrongDelegateType() {
+        var closure = AnonymousClosure.Create(AnonymousValue.From(1), (int _, int _) => { });
+
+        Assert.Throws<InvalidCastException>(() => closure.TryInvoke("wrong argument type", ExceptionHandlingPolicy.HandleNone));
+    }
+
     [Test]
     public void AnonymousClosure_Is_Works() {
         var closure = AnonymousClosure.Create(AnonymousValue.From(42), (int ctx) => { });

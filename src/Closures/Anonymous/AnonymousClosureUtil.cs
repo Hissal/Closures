@@ -110,8 +110,8 @@ public static class AnonymousClosureUtil {
         return policy switch {
             ExceptionHandlingPolicy.HandleExpected => 
                 ex is not (InvalidOperationException or InvalidCastException or ArgumentException),
-            ExceptionHandlingPolicy.HandleAll => true,
-            ExceptionHandlingPolicy.HandleNone => false,
+            ExceptionHandlingPolicy.HandleAll => false,
+            ExceptionHandlingPolicy.HandleNone => true,
             _ => throw new ArgumentOutOfRangeException(nameof(policy), policy, null)
         };
     }
