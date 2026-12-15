@@ -334,41 +334,43 @@ Console.WriteLine(mutatableInt); // Output: 100
 
 ## Converting to delegates
 
-Closures can be easily converted to standard .NET delegates (such as `Action` or `Func`) using the provided extension methods.
+Many methods only take an `Action` or `Func`. Which conversion to use depends on when the
+method calls the delegate:
 
-You can convert a closure to a delegate using the `AsAction()` or `AsFunc()` extension methods:
+| The method calls the delegate | Use | Allocates per call |
+|-------------------------------|-----|--------------------|
+| Before it returns | [`UseScoped`](#passing-a-closure-without-allocating) | No |
+| Exactly once, later, on any thread | [`Once`](#passing-a-closure-that-is-called-once-later) | No |
+| Many times, or you need to unsubscribe | [`ClosureActionSlot`](#reusing-one-delegate-for-many-calls) | No, only the slot itself |
+| You don't know | [`ToAction` / `ToFunc`](#converting-to-a-new-delegate) | Yes, but always safe |
+
+### Converting to a new delegate
+
+`ToAction()` and `ToFunc()` create an ordinary delegate that you can store and call any
+number of times. Every call allocates, about as much as a lambda that captures the context:
 
 ```csharp
 var closure = Closure.Action(42, (int ctx) => Console.WriteLine(ctx));
-Action action = closure.AsAction();
+Action action = closure.ToAction();
 action.Invoke(); // Output: 42
 
 var closureFunc = Closure.Func("abc", (string ctx) => ctx.Length);
-Func<int> func = closureFunc.AsFunc();
+Func<int> func = closureFunc.ToFunc();
 Console.WriteLine(func.Invoke()); // Output: 3
 
 // You can also convert closures with arguments:
 var closureWithArg = Closure.Action(10, (int ctx, int arg) => 
     Console.WriteLine($"Context: {ctx}, Arg: {arg}"));
 
-Action<int> actionWithArg = closureWithArg.AsAction<int>();
+Action<int> actionWithArg = closureWithArg.ToAction();
 actionWithArg.Invoke(5); // Output: Context: 10, Arg: 5
 ```
 
-However, there is a performance overhead when converting closures to delegates, as it involves boxing the closure and creating a delegate instance.
-This is only done once for each closure and then the "invoker" delegate is cached for subsequent invocations.
-This means that doing this only once is not better than creating a normal action that captures the context.
-
-Where this can be useful is for example when you want to pass a callback to a method that expects a delegate and need to capture some context.
-In this case, you can create a closure and convert it to a delegate, which will be cached for subsequent conversions,
-making it essentially allocation free.
-
-Converting the same closure again and again (`ConversionBenchmarks`):
-
-| Method       |    Mean | Allocated |
-|--------------|--------:|----------:|
-| WrapInLambda | 59.1 ns |      96 B |
-| AsFunc       | 29.4 ns |         - |
+> **`AsAction()` and `AsFunc()` are obsolete** and will be removed in 2.0. They keep every
+> converted closure in memory until `ClosureManager.ClearCache()` is called. Pick a
+> replacement from the table above. In particular, `event -= closure.AsAction()` worked only
+> because of that cache. `event -= closure.ToAction()` compiles but removes nothing, because
+> each call returns a new delegate; use a `ClosureActionSlot` there.
 
 ### Passing a closure without allocating
 
@@ -608,7 +610,7 @@ where minimizing allocations and maximizing efficiency is crucial.
 
 ### Callback with context
 In scenarios where you need to pass a callback to a method that requires a context, closures can be particularly useful.
-You can create a closure that captures the context and then convert it to a delegate to pass it to the method. 
+You can create a closure that captures the context and lend it to the method as a delegate with `UseScoped`.
 This allows you to avoid heap allocations and maintain stable performance without gc spikes.
 
 ```csharp
@@ -625,13 +627,14 @@ public class Gun {
 
     public void Fire(Bullet bullet) {
         // Capture this as context and add the damage to the total
-        bullet.Fire(
-            transform.forward, 
-            Closure.Action(this, (Gun gun, int damage) => gun.totalDamageDealt += damage).AsAction<int>()
-        );
+        Closure.Action(this, static (Gun gun, int damage) => gun.totalDamageDealt += damage)
+            .UseScoped((bullet, transform.forward), static (args, onHit) => args.bullet.Fire(args.forward, onHit));
     }
 }
 ```
+
+`Bullet.Fire` calls the delegate before it returns, so `UseScoped` fits. If it kept the delegate and called it
+when the bullet hits something later, `Once` would be the right choice.
 
 This way, you can pass the closure as a delegate to the `Fire` method of the `Bullet` class,
 capturing the context of the `Gun` instance allowing for modification of its state without unnecessary heap allocations.

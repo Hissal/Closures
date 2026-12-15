@@ -6,9 +6,7 @@ namespace ClosureBenchmarks;
 
 /// <summary>
 /// Cost of turning a closure into something else: a plain delegate or a
-/// type-erased anonymous closure. The closure is the same on every call,
-/// so <see cref="ClosureExtensions.AsFunc{TContext,TResult}(ClosureFunc{TContext,TResult})"/>
-/// always hits its cache; this is its best case.
+/// type-erased anonymous closure.
 /// </summary>
 [MemoryDiagnoser]
 public class ConversionBenchmarks {
@@ -21,7 +19,7 @@ public class ConversionBenchmarks {
     }
 
     [Benchmark]
-    public Func<int> AsFunc() => closure.AsFunc();
+    public Func<int> ToFunc() => closure.ToFunc();
 
     [Benchmark]
     public AnonymousClosure AsAnonymous() => closure.AsAnonymous();

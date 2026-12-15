@@ -187,6 +187,7 @@ public static partial class ClosureExtensions {
     /// <typeparam name="TContext">The type of the captured context.</typeparam>
     /// <param name="closure">The closure to convert.</param>
     /// <returns>An <see cref="Action"/> that invokes the closure with its captured context.</returns>
+    [Obsolete("Keeps every converted closure in memory. Use ToAction(), or ClosureActionSlot if you need to unsubscribe. Will be removed in 2.0.")]
     public static Action AsAction<TContext>(this ClosureAction<TContext> closure) => ClosureToAction<TContext>.AsAction(closure);
 
     /// <summary>
@@ -196,6 +197,7 @@ public static partial class ClosureExtensions {
     /// <typeparam name="TArg">The type of the argument.</typeparam>
     /// <param name="closure">The closure to convert.</param>
     /// <returns>An <see cref="Action{TArg}"/> that invokes the closure with its captured context and the provided argument.</returns>
+    [Obsolete("Keeps every converted closure in memory. Use ToAction(), or ClosureActionSlot if you need to unsubscribe. Will be removed in 2.0.")]
     public static Action<TArg> AsAction<TContext, TArg>(this ClosureAction<TContext, TArg> closure) => ClosureToAction<TContext, TArg>.AsAction(closure);
 
     /// <summary>
@@ -205,6 +207,7 @@ public static partial class ClosureExtensions {
     /// <typeparam name="TResult">The return type of the function.</typeparam>
     /// <param name="closure">The closure to convert.</param>
     /// <returns>A <see cref="Func{TResult}"/> that invokes the closure with its captured context and returns the result.</returns>
+    [Obsolete("Keeps every converted closure in memory. Use ToFunc(), or ClosureFuncSlot if you need to unsubscribe. Will be removed in 2.0.")]
     public static Func<TResult> AsFunc<TContext, TResult>(this ClosureFunc<TContext, TResult> closure) => ClosureToFunc<TContext, TResult>.AsFunc(closure);
 
     /// <summary>
@@ -215,6 +218,7 @@ public static partial class ClosureExtensions {
     /// <typeparam name="TResult">The return type of the function.</typeparam>
     /// <param name="closure">The closure to convert.</param>
     /// <returns>A <see cref="Func{TArg, TResult}"/> that invokes the closure with its captured context and the provided argument, returning the result.</returns>
+    [Obsolete("Keeps every converted closure in memory. Use ToFunc(), or ClosureFuncSlot if you need to unsubscribe. Will be removed in 2.0.")]
     public static Func<TArg, TResult> AsFunc<TContext, TArg, TResult>(this ClosureFunc<TContext, TArg, TResult> closure) => ClosureToFunc<TContext, TArg, TResult>.AsFunc(closure);
 }
     

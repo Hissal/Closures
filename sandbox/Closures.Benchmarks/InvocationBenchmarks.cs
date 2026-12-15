@@ -23,7 +23,7 @@ namespace ClosureBenchmarks;
 public class InvocationBenchmarks {
     Func<int> capturingLambda = null!;
     ClosureFunc<int, int> closureFunc;
-    Func<int> closureFuncAsFunc = null!;
+    Func<int> closureFuncToFunc = null!;
     MutatingClosureFunc<int, int> mutatingClosureFunc;
     AnonymousClosureFunc<int> anonymousClosureFunc;
     AnonymousClosureFunc<int> anonymousMutatingClosureFunc;
@@ -34,7 +34,7 @@ public class InvocationBenchmarks {
         var local = 100;
         capturingLambda = () => local + 1;
         closureFunc = Closure.Func(100, static context => context + 1);
-        closureFuncAsFunc = closureFunc.AsFunc();
+        closureFuncToFunc = closureFunc.ToFunc();
         mutatingClosureFunc = MutatingClosure.Func(0, static (ref int context) => ++context);
         anonymousClosureFunc = AnonymousClosure.Func(100, static (int context) => context + 1);
         anonymousMutatingClosureFunc = AnonymousClosure.Func(0, static (ref int context) => ++context);
@@ -52,7 +52,7 @@ public class InvocationBenchmarks {
     public int ClosureFunc() => closureFunc.Invoke();
 
     [Benchmark]
-    public int ClosureFunc_AsFunc() => closureFuncAsFunc();
+    public int ClosureFunc_ToFunc() => closureFuncToFunc();
 
     [Benchmark]
     public int MutatingClosureFunc() => mutatingClosureFunc.Invoke();

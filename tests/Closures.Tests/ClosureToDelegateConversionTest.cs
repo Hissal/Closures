@@ -1,5 +1,8 @@
 ﻿using Closures;
 
+// These tests cover AsAction and AsFunc until they are removed in 2.0.
+#pragma warning disable CS0618
+
 namespace ClosureTests;
 
 [TestFixture]
