@@ -424,20 +424,20 @@ allocating once earlier ones have been called. A delegate that is never called i
 collected as usual.
 
 **Do not use it** when the delegate can be called more than once, such as for a repeating
-event; use a [`ClosureSlot`](#reusing-one-delegate-for-many-calls) instead. As with `UseScoped`, an extra call throws `ObjectDisposedException` at first, but
+event; use a [`ClosureActionSlot`](#reusing-one-delegate-for-many-calls) instead. As with `UseScoped`, an extra call throws `ObjectDisposedException` at first, but
 silently runs a *different* closure once the delegate object has been reused. For the same
 reason, do not unsubscribe with a `Once` delegate after it has been called.
 
 ### Reusing one delegate for many calls
 
-Use a `ClosureSlot` when the delegate is called many times, or when you need to unsubscribe
+Use a `ClosureActionSlot` when the delegate is called many times, or when you need to unsubscribe
 it. You create the slot once and keep it, for example in a field. Its delegate is always the
 same object, so `-=` removes what `+=` added, and you can change the context without
 allocating:
 
 ```csharp
 class HealthBar {
-    readonly ClosureSlot<(HealthBar bar, int max), int> onHealthChanged;
+    readonly ClosureActionSlot<(HealthBar bar, int max), int> onHealthChanged;
     public string Text = "";
 
     public HealthBar() => onHealthChanged = new(Closure.Action(

@@ -9,7 +9,7 @@
 /// The slot owns its delegate, so the delegate may be stored and called any number of times.
 /// </remarks>
 /// <typeparam name="TContext">The type of the captured context.</typeparam>
-public sealed class ClosureSlot<TContext> {
+public sealed class ClosureActionSlot<TContext> {
     readonly Action<TContext> callback;
 
     /// <summary>
@@ -27,7 +27,7 @@ public sealed class ClosureSlot<TContext> {
 
     /// <summary>Creates a slot that holds <paramref name="closure"/>.</summary>
     /// <exception cref="ArgumentException">The closure has no delegate.</exception>
-    public ClosureSlot(ClosureAction<TContext> closure) {
+    public ClosureActionSlot(ClosureAction<TContext> closure) {
         callback = closure.Delegate ?? throw new ArgumentException("The closure has no delegate to invoke.", nameof(closure));
         Context = closure.Context;
         Action = Invoke;
@@ -36,10 +36,10 @@ public sealed class ClosureSlot<TContext> {
     void Invoke() => callback(Context);
 }
 
-/// <inheritdoc cref="ClosureSlot{TContext}"/>
+/// <inheritdoc cref="ClosureActionSlot{TContext}"/>
 /// <typeparam name="TContext">The type of the captured context.</typeparam>
 /// <typeparam name="TArg">The type of argument the delegate takes.</typeparam>
-public sealed class ClosureSlot<TContext, TArg> {
+public sealed class ClosureActionSlot<TContext, TArg> {
     readonly Action<TContext, TArg> callback;
 
     /// <summary>
@@ -57,7 +57,7 @@ public sealed class ClosureSlot<TContext, TArg> {
 
     /// <summary>Creates a slot that holds <paramref name="closure"/>.</summary>
     /// <exception cref="ArgumentException">The closure has no delegate.</exception>
-    public ClosureSlot(ClosureAction<TContext, TArg> closure) {
+    public ClosureActionSlot(ClosureAction<TContext, TArg> closure) {
         callback = closure.Delegate ?? throw new ArgumentException("The closure has no delegate to invoke.", nameof(closure));
         Context = closure.Context;
         Action = Invoke;
@@ -66,7 +66,7 @@ public sealed class ClosureSlot<TContext, TArg> {
     void Invoke(TArg arg) => callback(Context, arg);
 }
 
-/// <inheritdoc cref="ClosureSlot{TContext}"/>
+/// <inheritdoc cref="ClosureActionSlot{TContext}"/>
 /// <typeparam name="TContext">The type of the captured context.</typeparam>
 /// <typeparam name="TResult">The type of result the delegate returns.</typeparam>
 public sealed class ClosureFuncSlot<TContext, TResult> {
@@ -96,7 +96,7 @@ public sealed class ClosureFuncSlot<TContext, TResult> {
     TResult Invoke() => callback(Context);
 }
 
-/// <inheritdoc cref="ClosureSlot{TContext}"/>
+/// <inheritdoc cref="ClosureActionSlot{TContext}"/>
 /// <typeparam name="TContext">The type of the captured context.</typeparam>
 /// <typeparam name="TArg">The type of argument the delegate takes.</typeparam>
 /// <typeparam name="TResult">The type of result the delegate returns.</typeparam>

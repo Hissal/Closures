@@ -4,7 +4,7 @@ using Closures;
 namespace ClosureTests;
 
 [TestFixture]
-[TestOf(typeof(ClosureSlot<>))]
+[TestOf(typeof(ClosureActionSlot<>))]
 public class ClosureSlotTest {
     sealed class Counter {
         public int Value;
@@ -15,7 +15,7 @@ public class ClosureSlotTest {
     [Test]
     public void ActionSlot_InvokesClosure_WithCurrentContext() {
         Counter first = new(), second = new();
-        var slot = new ClosureSlot<Counter>(Closure.Action(first, static (Counter c) => { c.Value++; }));
+        var slot = new ClosureActionSlot<Counter>(Closure.Action(first, static (Counter c) => { c.Value++; }));
 
         slot.Action();
         slot.Context = second;
@@ -28,7 +28,7 @@ public class ClosureSlotTest {
     [Test]
     public void ActionSlotWithArg_InvokesClosure_WithCurrentContext() {
         Counter first = new(), second = new();
-        var slot = new ClosureSlot<Counter, int>(Closure.Action(first, static (Counter c, int arg) => { c.Value += arg; }));
+        var slot = new ClosureActionSlot<Counter, int>(Closure.Action(first, static (Counter c, int arg) => { c.Value += arg; }));
 
         slot.Action(3);
         slot.Context = second;
@@ -69,7 +69,7 @@ public class ClosureSlotTest {
     public void EventHandler_CanBeRemoved_AfterContextChanged() {
         var publisher = new Publisher();
         var counter = new Counter();
-        var slot = new ClosureSlot<(Counter counter, int factor), int>(
+        var slot = new ClosureActionSlot<(Counter counter, int factor), int>(
             Closure.Action((counter, 1), static ((Counter counter, int factor) c, int arg) => { c.counter.Value += c.factor * arg; }));
 
         publisher.Changed += slot.Action;
@@ -114,9 +114,9 @@ public class ClosureSlotTest {
     }
 
     [MethodImpl(MethodImplOptions.NoInlining)]
-    static (ClosureSlot<Counter?> slot, WeakReference first) CreateThenReplaceContext() {
+    static (ClosureActionSlot<Counter?> slot, WeakReference first) CreateThenReplaceContext() {
         var first = new Counter();
-        var slot = new ClosureSlot<Counter?>(Closure.Action<Counter?>(first, static c => { if (c is not null) c.Value++; }));
+        var slot = new ClosureActionSlot<Counter?>(Closure.Action<Counter?>(first, static c => { if (c is not null) c.Value++; }));
         slot.Action();
         slot.Context = null;
         return (slot, new WeakReference(first));
@@ -146,6 +146,6 @@ public class ClosureSlotTest {
     [Test]
     public void ClosureWithoutDelegate_Throws() =>
         Assert.That(
-            () => new ClosureSlot<int>(default),
+            () => new ClosureActionSlot<int>(default),
             Throws.ArgumentException.With.Property("ParamName").EqualTo("closure"));
 }
