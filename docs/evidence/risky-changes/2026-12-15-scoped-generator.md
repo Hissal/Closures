@@ -35,7 +35,7 @@ It works in every environment tested. `DelegateBox` becomes public because gener
 One earlier IL2CPP Player, with a build that lacked the closure creation fix, died while quitting after its checks had passed. Its last log lines came from Unity's audio system. Five timing runs of the merged build quit normally; the cause is unknown.
 
 ## Approval
-Owner (@Hissal): approved on 2026-12-15 for `Scoped` with a source generator inside the package. Approval pending for the public `DelegateBox` class.
+Owner (@Hissal): approved on 2026-12-15 for `Scoped` with a source generator inside the package, and for the public `DelegateBox` class it needs.
 
 ## Post-ship check
 There is no telemetry. After release, install the published package in a Unity 6000.3 project and compile one `Scoped` call. A CS1503 error without CLOSURES001 would mean the generator does not run. Watch the repository's issues for CS8032 or CS9057 warnings from older compilers.
