@@ -10,7 +10,7 @@
     <PropertyGroup>
         <IsPackable>true</IsPackable>
         <PackageId>Closures</PackageId>
-        <Version>1.1.0</Version>
+        <Version>1.2.0</Version>
         <Title>Closures</Title>
         <Description>Closure structs that capture state without heap allocations.</Description>
         <PackageTags>closure capture closures delegate allocation-free performance</PackageTags>
