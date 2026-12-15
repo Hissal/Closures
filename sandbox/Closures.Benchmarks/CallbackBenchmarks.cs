@@ -39,6 +39,11 @@ public class CallbackBenchmarks {
         Closure.Func(value, static context => context + 1)
             .UseScoped(0, static (_, callback) => Call(callback));
 
+    /// <summary>The same, for a method that calls the delegate exactly once.</summary>
+    [Benchmark]
+    public int ClosureFuncOnce() =>
+        Call(Closure.Func(value, static context => context + 1).Once());
+
     [Benchmark]
     public int AnonymousClosureFunc() =>
         Call(AnonymousClosure.Func(value, static (int context) => context + 1));

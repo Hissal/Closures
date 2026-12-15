@@ -163,9 +163,11 @@ public static class ClosureManager {
     /// <remarks>
     /// Pooled delegates, such as the one
     /// <see cref="ClosureExtensions.UseScoped{TContext, TState}(ClosureAction{TContext}, TState, Action{TState, Action})">UseScoped</see>
-    /// passes to its callback, must not be called after their scope ends. Normally
-    /// such a call throws <see cref="ObjectDisposedException"/> only until the
-    /// delegate is reused; after that it silently runs the closure that reuses it.
+    /// passes to its callback, must not be called after their scope ends, and those from
+    /// <see cref="ClosureExtensions.Once{TContext}(ClosureAction{TContext})">Once</see>
+    /// must not be called twice. Normally such a call throws
+    /// <see cref="ObjectDisposedException"/> only until the delegate is reused; after
+    /// that it silently runs the closure that reuses it.
     /// While this is on, delegates are never reused, so each use allocates one.
     /// </remarks>
     public static bool DetectLateCalls { get; set; }

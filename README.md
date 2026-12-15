@@ -35,19 +35,21 @@ that calls you back (`CallbackBenchmarks`):
 
 | Method                | Mean     | Allocated |
 |-----------------------|---------:|----------:|
-| CapturingLambda       | 40.6 ns  |      88 B |
-| StaticLambdaWithState |  1.9 ns  |         - |
-| ClosureFunc           |  1.7 ns  |         - |
-| ClosureFuncUseScoped  | 27.1 ns  |         - |
-| AnonymousClosureFunc  | 61.8 ns  |         - |
+| CapturingLambda       | 41.6 ns  |      88 B |
+| StaticLambdaWithState |  2.1 ns  |         - |
+| ClosureFunc           |  1.8 ns  |         - |
+| ClosureFuncUseScoped  | 28.8 ns  |         - |
+| ClosureFuncOnce       | 38.6 ns  |         - |
+| AnonymousClosureFunc  | 60.8 ns  |         - |
 
 A lambda that captures a local allocates a closure object and a delegate
 every time it is created. A closure struct pairs the context with a static
 delegate, so building one allocates nothing. It costs the same as the plain
 .NET pattern of a static lambda plus a state argument
 (`StaticLambdaWithState`); what the closure adds is carrying both as one value.
-`ClosureFuncUseScoped` passes the closure to a method that only takes a plain
-delegate; see [Passing a closure without allocating](#passing-a-closure-without-allocating).
+`ClosureFuncUseScoped` and `ClosureFuncOnce` pass the closure to a method that only takes
+a plain delegate; see [Passing a closure without allocating](#passing-a-closure-without-allocating).
+`ClosureFuncOnce` takes about as long as the lambda; what it saves is the allocation.
 
 Calling a closure that already exists costs about as much as calling a
 delegate. The saving is in creating it. Anonymous closures avoid the
@@ -396,13 +398,42 @@ The delegate is always an `Action` or `Func`. Converting it to another delegate 
 as the `Predicate<T>` that `List<T>.RemoveAll` takes, allocates a new delegate.
 
 **Do not use it** when the method keeps the delegate and calls it later: events, timers,
-`async` methods, or anything else that stores it. The delegate object is reused, so a call
-after the scope has ended throws `ObjectDisposedException` at first, but silently runs a
-*different* closure once the object has been lent out again.
+`async` methods, or anything else that stores it. If it is called exactly once, use
+[`Once`](#passing-a-closure-that-is-called-once-later) instead. The delegate object is
+reused, so a call after the scope has ended throws `ObjectDisposedException` at first, but
+silently runs a *different* closure once the object has been lent out again.
 
-If you are not sure whether a method keeps the delegate, turn on `DetectLateCalls` at
-startup in development builds. Delegates are then never reused, so every late call throws.
-Each use allocates while it is on, so leave it off in release builds:
+### Passing a closure that is called once, later
+
+Use `Once` when a method stores the delegate and calls it **exactly once**, such as a
+completion callback. The call may come at any time and on any thread. For example, Unity
+raises `AsyncOperation.completed` once per operation:
+
+```csharp
+void LoadLevel(AsyncOperation operation, string level) {
+    operation.completed += Closure.Action(
+        (loader: this, level),
+        static ((LevelLoader loader, string level) context, AsyncOperation _) =>
+            context.loader.CurrentLevel = context.level
+    ).Once();
+}
+```
+
+The delegate object goes back for reuse at the start of its call, so creating one stops
+allocating once earlier ones have been called. A delegate that is never called is garbage
+collected as usual.
+
+**Do not use it** when the delegate can be called more than once, such as for a repeating
+event. As with `UseScoped`, an extra call throws `ObjectDisposedException` at first, but
+silently runs a *different* closure once the delegate object has been reused. For the same
+reason, do not unsubscribe with a `Once` delegate after it has been called.
+
+### Finding delegates that are called too late
+
+If you are not sure how a method uses a delegate from `UseScoped` or `Once`, turn on
+`DetectLateCalls` at startup in development builds. Delegates are then never reused, so
+every late or repeated call throws. Each use allocates while it is on, so leave it off in
+release builds:
 
 ```csharp
 #if DEBUG
