@@ -30,7 +30,7 @@ None.
 `HandleExpected` now handles only wrong calls. Code that used `TryInvoke` to swallow its own delegate's argument, cast or operation errors now sees them thrown, and needs `HandleAll` for the old effect. No public caller does this.
 
 ## Approval
-approval pending
+Owner (@Hissal): approved on 2026-12-15 for TryInvoke rethrowing exceptions thrown by the delegate under HandleExpected, released as a non-breaking fix.
 
 ## Post-ship check
 There is no telemetry. After release, watch the repository's issues for `TryInvoke` throwing where it used to return a failed result.
