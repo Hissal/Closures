@@ -35,20 +35,21 @@ that calls you back (`CallbackBenchmarks`):
 
 | Method                | Mean     | Allocated |
 |-----------------------|---------:|----------:|
-| CapturingLambda       | 41.6 ns  |      88 B |
-| StaticLambdaWithState |  2.1 ns  |         - |
-| ClosureFunc           |  1.8 ns  |         - |
-| ClosureFuncUseScoped  | 28.8 ns  |         - |
-| ClosureFuncOnce       | 38.6 ns  |         - |
-| AnonymousClosureFunc  | 60.8 ns  |         - |
+| CapturingLambda       | 39.2 ns  |      88 B |
+| StaticLambdaWithState |  1.8 ns  |         - |
+| ClosureFunc           |  2.0 ns  |         - |
+| ClosureFuncScoped     | 25.9 ns  |         - |
+| ClosureFuncUseScoped  | 26.1 ns  |         - |
+| ClosureFuncOnce       | 35.6 ns  |         - |
+| AnonymousClosureFunc  | 54.6 ns  |         - |
 
 A lambda that captures a local allocates a closure object and a delegate
 every time it is created. A closure struct pairs the context with a static
 delegate, so building one allocates nothing. It costs the same as the plain
 .NET pattern of a static lambda plus a state argument
 (`StaticLambdaWithState`); what the closure adds is carrying both as one value.
-`ClosureFuncUseScoped` and `ClosureFuncOnce` pass the closure to a method that only takes
-a plain delegate; see [Passing a closure without allocating](#passing-a-closure-without-allocating).
+`ClosureFuncScoped`, `ClosureFuncUseScoped` and `ClosureFuncOnce` pass the closure to a
+method that only takes a plain delegate; see [Converting to Delegates](#converting-to-delegates).
 `ClosureFuncOnce` takes about as long as the lambda; what it saves is the allocation.
 
 Calling a closure that already exists costs about as much as calling a
@@ -339,7 +340,7 @@ method calls the delegate:
 
 | The method calls the delegate | Use | Allocates per call |
 |-------------------------------|-----|--------------------|
-| Before it returns | [`UseScoped`](#passing-a-closure-without-allocating) | No |
+| Before it returns | [`Scoped`](#passing-a-closure-without-allocating), or [`UseScoped`](#when-scoped-does-not-work) where `Scoped` gives an error | No |
 | Exactly once, later, on any thread | [`Once`](#passing-a-closure-that-is-called-once-later) | No |
 | Many times, or you need to unsubscribe | [`ClosureActionSlot`](#reusing-one-delegate-for-many-calls) | No, only the slot itself |
 | You don't know | [`ToAction` / `ToFunc`](#converting-to-a-new-delegate) | Yes, but always safe |
@@ -374,15 +375,51 @@ actionWithArg.Invoke(5); // Output: Context: 10, Arg: 5
 
 ### Passing a closure without allocating
 
-Use `UseScoped` when a method takes a plain delegate and calls it before returning,
-such as `List<T>.ForEach` or `Parallel.For`. It lends you a delegate that invokes the
-closure, and takes it back when your callback returns. Nothing is allocated after the
-first use, even with a different context on every call:
+Use `Scoped` when a method takes a plain delegate and calls it before returning, such as
+`List<T>.ForEach`. Write it directly as the argument. Nothing is allocated after the first
+use, even with a different context on every call:
 
 ```csharp
-void DamageAll(List<Enemy> enemies, int damage) {
-    Closure.Action(damage, static (int damage, Enemy enemy) => enemy.Health -= damage)
-        .UseScoped(enemies, static (enemies, hit) => enemies.ForEach(hit));
+void DamageAll(List<Enemy> enemies, int damage) =>
+    enemies.ForEach(Closure.Action(damage, static (int damage, Enemy enemy) => enemy.Health -= damage).Scoped());
+
+int RemoveWeak(List<Enemy> enemies, int threshold) =>
+    enemies.RemoveAll(Closure.Func(threshold, static (int threshold, Enemy enemy) => enemy.Health < threshold).Scoped());
+```
+
+No method accepts what `Scoped()` returns. A source generator in this package adds the
+missing overload to your project: it borrows a delegate from a pool, calls the real method,
+and takes the delegate back. It works for any delegate type with at most one argument, such
+as the `Predicate<T>` that `RemoveAll` takes.
+
+**Do not use it** when the method keeps the delegate and calls it later: events, timers,
+`async` methods, or anything else that stores it. If it is called exactly once, use
+[`Once`](#passing-a-closure-that-is-called-once-later) instead. The delegate object is
+reused, so a call after the method has returned throws `ObjectDisposedException` at first,
+but silently runs a *different* closure once the object has been lent out again.
+
+### When Scoped does not work
+
+Some methods cannot be given an extra overload. The generator then reports error
+`CLOSURES001` with the reason. This happens for:
+
+- static methods, such as `Parallel.For`, and constructors
+- generic methods, including most of LINQ
+- calls without a receiver; write `this.Method(...)` instead
+- methods or types that are `private` or `protected`
+- methods on a struct that is not `readonly`
+- types that contain a type parameter of the surrounding class or method
+
+If a closure's own lambda contains another `.Scoped()` call, the compiler may not be able to
+infer the closure's types. Write them out, for example `Closure.Func<int, Enemy, bool>(...)`.
+
+Use `UseScoped` in these cases. It lends the delegate to a callback and takes it back when
+the callback returns:
+
+```csharp
+void ApplyGain(float[] samples, float gain) {
+    Closure.Action((samples, gain), static ((float[] samples, float gain) context, int i) => context.samples[i] *= context.gain)
+        .UseScoped(samples.Length, static (length, body) => Parallel.For(0, length, body));
 }
 ```
 
@@ -399,11 +436,7 @@ int GetPrice(ConcurrentDictionary<int, int> prices, int itemId, int basePrice) =
 The delegate is always an `Action` or `Func`. Converting it to another delegate type, such
 as the `Predicate<T>` that `List<T>.RemoveAll` takes, allocates a new delegate.
 
-**Do not use it** when the method keeps the delegate and calls it later: events, timers,
-`async` methods, or anything else that stores it. If it is called exactly once, use
-[`Once`](#passing-a-closure-that-is-called-once-later) instead. The delegate object is
-reused, so a call after the scope has ended throws `ObjectDisposedException` at first, but
-silently runs a *different* closure once the object has been lent out again.
+The same limit applies as for `Scoped`: the delegate must not be used after the callback returns.
 
 ### Passing a closure that is called once, later
 
@@ -426,9 +459,10 @@ allocating once earlier ones have been called. A delegate that is never called i
 collected as usual.
 
 **Do not use it** when the delegate can be called more than once, such as for a repeating
-event; use a [`ClosureActionSlot`](#reusing-one-delegate-for-many-calls) instead. As with `UseScoped`, an extra call throws `ObjectDisposedException` at first, but
-silently runs a *different* closure once the delegate object has been reused. For the same
-reason, do not unsubscribe with a `Once` delegate after it has been called.
+event; use a [`ClosureActionSlot`](#reusing-one-delegate-for-many-calls) instead. As with `Scoped`,
+an extra call throws `ObjectDisposedException` at first, but silently runs a *different*
+closure once the delegate object has been reused. For the same reason, do not unsubscribe
+with a `Once` delegate after it has been called.
 
 ### Reusing one delegate for many calls
 
@@ -462,7 +496,7 @@ synchronized, so do not set the context while another thread may be calling the 
 
 ### Finding delegates that are called too late
 
-If you are not sure how a method uses a delegate from `UseScoped` or `Once`, turn on
+If you are not sure how a method uses a delegate from `Scoped`, `UseScoped` or `Once`, turn on
 `DetectLateCalls` at startup in development builds. Delegates are then never reused, so
 every late or repeated call throws. Each use allocates while it is on, so leave it off in
 release builds:
@@ -610,7 +644,7 @@ where minimizing allocations and maximizing efficiency is crucial.
 
 ### Callback with context
 In scenarios where you need to pass a callback to a method that requires a context, closures can be particularly useful.
-You can create a closure that captures the context and lend it to the method as a delegate with `UseScoped`.
+You can create a closure that captures the context and lend it to the method as a delegate with `Scoped`.
 This allows you to avoid heap allocations and maintain stable performance without gc spikes.
 
 ```csharp
@@ -627,13 +661,15 @@ public class Gun {
 
     public void Fire(Bullet bullet) {
         // Capture this as context and add the damage to the total
-        Closure.Action(this, static (Gun gun, int damage) => gun.totalDamageDealt += damage)
-            .UseScoped((bullet, transform.forward), static (args, onHit) => args.bullet.Fire(args.forward, onHit));
+        bullet.Fire(
+            transform.forward,
+            Closure.Action(this, static (Gun gun, int damage) => gun.totalDamageDealt += damage).Scoped()
+        );
     }
 }
 ```
 
-`Bullet.Fire` calls the delegate before it returns, so `UseScoped` fits. If it kept the delegate and called it
+`Bullet.Fire` calls the delegate before it returns, so `Scoped` fits. If it kept the delegate and called it
 when the bullet hits something later, `Once` would be the right choice.
 
 This way, you can pass the closure as a delegate to the `Fire` method of the `Bullet` class,
@@ -647,6 +683,9 @@ Install the `Closures` NuGet package with [NuGetForUnity](https://github.com/Gli
 3. Search for "Closures" and click **Install**.
 
 NuGetForUnity picks the .NET Standard 2.1 build on Unity 2021.2 or later, and the .NET Standard 2.0 build on the earlier Unity versions it supports.
+
+`Scoped` uses a source generator, which NuGetForUnity sets up for you. It has been tested in the Unity 6000.3 and
+6000.7 Editors. Where the generator does not run, use `UseScoped` instead.
 
 Ref closures are not available in Unity, as they require .NET 9 or later.
 
