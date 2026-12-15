@@ -424,9 +424,39 @@ allocating once earlier ones have been called. A delegate that is never called i
 collected as usual.
 
 **Do not use it** when the delegate can be called more than once, such as for a repeating
-event. As with `UseScoped`, an extra call throws `ObjectDisposedException` at first, but
+event; use a [`ClosureSlot`](#reusing-one-delegate-for-many-calls) instead. As with `UseScoped`, an extra call throws `ObjectDisposedException` at first, but
 silently runs a *different* closure once the delegate object has been reused. For the same
 reason, do not unsubscribe with a `Once` delegate after it has been called.
+
+### Reusing one delegate for many calls
+
+Use a `ClosureSlot` when the delegate is called many times, or when you need to unsubscribe
+it. You create the slot once and keep it, for example in a field. Its delegate is always the
+same object, so `-=` removes what `+=` added, and you can change the context without
+allocating:
+
+```csharp
+class HealthBar {
+    readonly ClosureSlot<(HealthBar bar, int max), int> onHealthChanged;
+    public string Text = "";
+
+    public HealthBar() => onHealthChanged = new(Closure.Action(
+        (bar: this, max: 100),
+        static ((HealthBar bar, int max) context, int health) =>
+            context.bar.Text = $"{health}/{context.max}"));
+
+    public void Show(Player player) => player.HealthChanged += onHealthChanged.Action;
+    public void Hide(Player player) => player.HealthChanged -= onHealthChanged.Action;
+    public void SetMax(int max) => onHealthChanged.Context = (this, max);
+}
+```
+
+For closures that return a value, use `ClosureFuncSlot` and its `Func` property.
+
+Each slot has one context, shared by every place its delegate was passed to. Changing it
+also affects calls that have not happened yet. **Do not use one slot** for several pending
+calls that each need their own context; create a slot for each, or use `Once`. Access is not
+synchronized, so do not set the context while another thread may be calling the delegate.
 
 ### Finding delegates that are called too late
 
