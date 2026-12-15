@@ -33,25 +33,6 @@ for GitHub Actions. The settings live in
 Publishing uses NuGet trusted publishing: the workflow trades a GitHub OIDC
 token for an API key that lives one hour, so no API key is stored in the repo.
 
-## One-time setup
-
-1. On nuget.org, open your profile menu > **Trusted Publishing** and add a
-   policy:
-   - Repository owner: `Hissal`
-   - Repository: `Closures`
-   - Workflow file: `release.yml`
-   - Environment: `nuget`
-2. On GitHub, under **Settings > Secrets and variables > Actions >
-   Variables**, add the repository variable `NUGET_USER` set to your nuget.org
-   profile name (not your email address).
-3. On GitHub, under **Settings > Actions > General**, enable **Allow GitHub
-   Actions to create and approve pull requests**. Without it, release-please
-   cannot open its release PR.
-4. Optional: under **Settings > Environments > nuget**, add protection rules,
-   such as a required reviewer before anything is published. The environment
-   is created the first time the publish job runs, or you can create it
-   beforehand.
-
 ## Each release
 
 1. Merge PRs with Conventional Commit titles as usual.
