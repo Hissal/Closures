@@ -1,4 +1,5 @@
 ﻿using System.Diagnostics.CodeAnalysis;
+using System.Runtime.CompilerServices;
 
 namespace Closures;
 
@@ -12,7 +13,7 @@ namespace Closures;
 internal abstract class DelegateBox<TSelf, TClosure>
     where TSelf : DelegateBox<TSelf, TClosure>
     where TClosure : struct {
-    /// <summary>Only nested use needs more than one box, so few are worth keeping.</summary>
+    /// <summary>More than nested use on one thread normally needs.</summary>
     const int MaxIdle = 32;
 
     [ThreadStatic] static TSelf? s_idle;
@@ -24,6 +25,9 @@ internal abstract class DelegateBox<TSelf, TClosure>
     int idleCount; // Boxes in the list from this one on; only valid while idle.
 
     /// <summary>Takes an idle box, or returns null when the caller must create one.</summary>
+    // Inlined so that the JIT knows the exact box type; without that, each access to the
+    // per-thread list needs a generic lookup, and Once takes about a third longer.
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     protected static TSelf? TakeIdle() {
         var box = s_idle;
         if (box is null || ClosureManager.DetectLateCalls) return null;
@@ -34,21 +38,24 @@ internal abstract class DelegateBox<TSelf, TClosure>
     }
 
     /// <summary>Ends the rental: the delegate throws until the box is rented again.</summary>
-    public void Return() {
+    /// <returns>False when this thread keeps enough idle boxes and did not take this one.</returns>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public bool Return() {
         closure = default;
 
         int count = s_idle is null ? 1 : s_idle.idleCount + 1;
-        if (count > MaxIdle) return;
+        if (count > MaxIdle) return false;
 
         idleCount = count;
         nextIdle = s_idle;
         s_idle = (TSelf)this;
+        return true;
     }
 
     [DoesNotReturn]
     protected static void ThrowLateCall() => throw new ObjectDisposedException(
         objectName: null,
-        "A pooled closure delegate was called after its scope ended. "
+        "A delegate from UseScoped was called after its scope ended. "
         + "The method it was passed to kept it; give that method a delegate that stays valid instead.");
 
     [DoesNotReturn]
