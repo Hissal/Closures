@@ -166,9 +166,9 @@ public class AnonymousClosureTests {
     }
 
     [Test]
-    public void AnonymousClosure_Action_TryInvoke_ReturnsFailure_OnException() {
-        int context = 1;
-        Action<int> action = ctx => throw new InvalidCastException("fail");
+    public void AnonymousClosure_Action_TryInvoke_ReturnsFailure_OnContextTypeMismatch() {
+        string context = "not an int";
+        Action<int> action = ctx => throw new AssertionException("The delegate must not run when the context has the wrong type.");
 
         var closure = AnonymousClosure.Create(AnonymousValue.From(context), action);
 
@@ -198,9 +198,9 @@ public class AnonymousClosureTests {
     }
 
     [Test]
-    public void AnonymousClosure_Action_TryInvoke_WithArg_ReturnsFailure_OnException() {
-        int context = 1;
-        Action<int, int> action = (ctx, arg) => throw new InvalidCastException("fail");
+    public void AnonymousClosure_Action_TryInvoke_WithArg_ReturnsFailure_OnContextTypeMismatch() {
+        string context = "not an int";
+        Action<int, int> action = (ctx, arg) => throw new AssertionException("The delegate must not run when the context has the wrong type.");
 
         var closure = AnonymousClosure.Create(AnonymousValue.From(context), action);
 
@@ -231,9 +231,9 @@ public class AnonymousClosureTests {
     }
 
     [Test]
-    public void AnonymousClosure_Action_TryInvoke_WithRefArg_ReturnsFailure_OnException() {
-        int context = 1;
-        Action<int, int> action = (ctx, arg) => throw new InvalidCastException("fail");
+    public void AnonymousClosure_Action_TryInvoke_WithRefArg_ReturnsFailure_OnContextTypeMismatch() {
+        string context = "not an int";
+        Action<int, int> action = (ctx, arg) => throw new AssertionException("The delegate must not run when the context has the wrong type.");
 
         var closure = AnonymousClosure.Create(AnonymousValue.From(context), action);
 
@@ -265,9 +265,9 @@ public class AnonymousClosureTests {
     }
 
     [Test]
-    public void AnonymousClosure_Func_TryInvoke_ReturnsFailure_OnException() {
-        int context = 1;
-        var closure = AnonymousClosure.Create(AnonymousValue.From(context), (Func<int, int>)((int ctx) => throw new InvalidCastException("fail")));
+    public void AnonymousClosure_Func_TryInvoke_ReturnsFailure_OnContextTypeMismatch() {
+        string context = "not an int";
+        var closure = AnonymousClosure.Create(AnonymousValue.From(context), (Func<int, int>)((int ctx) => throw new AssertionException("The delegate must not run when the context has the wrong type.")));
 
         var result = closure.TryInvoke<int>();
 
@@ -295,11 +295,11 @@ public class AnonymousClosureTests {
     }
 
     [Test]
-    public void AnonymousClosure_Func_TryInvoke_WithArg_ReturnsFailure_OnException() {
-        int context = 1;
+    public void AnonymousClosure_Func_TryInvoke_WithArg_ReturnsFailure_OnContextTypeMismatch() {
+        string context = "not an int";
         int arg = 2;
         var closure = AnonymousClosure.Create(AnonymousValue.From(context),
-            (Func<int, int, int>)((int ctx, int a) => throw new InvalidCastException("fail")));
+            (Func<int, int, int>)((int ctx, int a) => throw new AssertionException("The delegate must not run when the context has the wrong type.")));
 
         var result = closure.TryInvoke<int, int>(arg);
 
@@ -327,11 +327,11 @@ public class AnonymousClosureTests {
     }
 
     [Test]
-    public void AnonymousClosure_Func_TryInvoke_WithRefArg_ReturnsFailure_OnException() {
-        int context = 1;
+    public void AnonymousClosure_Func_TryInvoke_WithRefArg_ReturnsFailure_OnContextTypeMismatch() {
+        string context = "not an int";
         int arg = 2;
         var closure = AnonymousClosure.Create(AnonymousValue.From(context),
-            (Func<int, int, int>)((int ctx, int a) => throw new InvalidCastException("fail")));
+            (Func<int, int, int>)((int ctx, int a) => throw new AssertionException("The delegate must not run when the context has the wrong type.")));
 
         var result = closure.TryInvoke<int, int>(ref arg);
 

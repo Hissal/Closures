@@ -87,9 +87,9 @@ public class AnonymousClosureActionTest {
     }
 
     [Test]
-    public void AnonymousClosureAction_TryInvoke_ReturnsFailure_OnException() {
-        int context = 1;
-        Action<int> action = ctx => throw new InvalidCastException("fail");
+    public void AnonymousClosureAction_TryInvoke_ReturnsFailure_OnContextTypeMismatch() {
+        string context = "not an int";
+        Action<int> action = ctx => throw new AssertionException("The delegate must not run when the context has the wrong type.");
 
         var anon = AnonymousClosure.Action(AnonymousValue.From(context), action);
 

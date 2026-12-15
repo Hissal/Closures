@@ -149,6 +149,29 @@ public struct AnonymousValue : IEquatable<AnonymousValue> {
     }
 
     /// <summary>
+    /// Throws what <see cref="As{T}"/> would throw for <paramref name="type"/>, without reading the value.
+    /// Passing <see cref="AnonymousValue"/> itself always succeeds, as the invokers pass it through unread.
+    /// </summary>
+    /// <exception cref="InvalidCastException">The stored value is not of type <paramref name="type"/>.</exception>
+    /// <exception cref="NullReferenceException">The stored value is a null reference.</exception>
+    internal void EnsureReadableAs(Type type) {
+        if (type == typeof(AnonymousValue))
+            return;
+
+        if (ValueType == ValueType.Reference) {
+            if (unknownValue is null)
+                throw new NullReferenceException("AnonymousValue is null.");
+            if (type.IsInstanceOfType(unknownValue))
+                return;
+        }
+        else if (GetUnderlyingType() == type) {
+            return;
+        }
+
+        throw new InvalidCastException($"Cannot cast AnonymousValue to {type.Name}.");
+    }
+
+    /// <summary>
     /// Sets the value of this <see cref="AnonymousValue"/> to the specified value.
     /// </summary>
     /// <param name="value">The value to set.</param>

@@ -117,6 +117,38 @@ public static class AnonymousClosureUtil {
     }
     
     /// <summary>
+    /// Decides whether a TryInvoke method turns <paramref name="ex"/> into a failed result.
+    /// </summary>
+    /// <param name="ex">The exception thrown.</param>
+    /// <param name="policy">The exception handling policy.</param>
+    /// <param name="delegateRunning">
+    /// False while TryInvoke is still checking the call (delegate signature and context type),
+    /// true once the closure's own delegate runs.
+    /// </param>
+    /// <remarks>
+    /// While the call is being checked, <see cref="ShouldThrow"/> decides. An exception from the
+    /// delegate itself is the caller's own error, so only <see cref="ExceptionHandlingPolicy.HandleAll"/>
+    /// handles it; <see cref="ExceptionHandlingPolicy.HandleExpected"/> lets it through even when its
+    /// type is one it handles for a wrong call.
+    /// </remarks>
+    internal static bool ShouldHandle(Exception ex, ExceptionHandlingPolicy policy, bool delegateRunning) =>
+        delegateRunning ? policy == ExceptionHandlingPolicy.HandleAll : !ShouldThrow(ex, policy);
+
+    /// <summary>
+    /// Throws the exception invoking <paramref name="delegate"/> would throw when <paramref name="context"/>
+    /// cannot be passed as its context parameter, before the delegate runs.
+    /// </summary>
+    /// <exception cref="InvalidCastException">The context holds a value of another type.</exception>
+    /// <exception cref="NullReferenceException">The context holds a null reference.</exception>
+    internal static void EnsureContextFits(Delegate @delegate, AnonymousValue context) {
+        var contextType = GetParameters(@delegate)[0].ParameterType;
+        if (contextType.IsByRef)
+            contextType = contextType.GetElementType()!;
+
+        context.EnsureReadableAs(contextType);
+    }
+
+    /// <summary>
     /// Determines whether the specified delegate is an action (returns void).
     /// </summary>
     /// <param name="del">The delegate to check.</param>

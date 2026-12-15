@@ -71,10 +71,10 @@ public class AnonymousClosureFuncTest {
     }
 
     [Test]
-    public void AnonymousClosureFunc_TryInvoke_ReturnsFailure_OnException() {
-        int context = 1;
+    public void AnonymousClosureFunc_TryInvoke_ReturnsFailure_OnContextTypeMismatch() {
+        string context = "not an int";
         var anon = AnonymousClosure.Func<int>(AnonymousValue.From(context),
-            (Func<int, int>)((int ctx) => throw new InvalidCastException("fail")));
+            (Func<int, int>)((int ctx) => throw new AssertionException("The delegate must not run when the context has the wrong type.")));
 
         var result = anon.TryInvoke();
         
@@ -100,10 +100,10 @@ public class AnonymousClosureFuncTest {
     }
 
     [Test]
-    public void AnonymousClosureFunc_TryInvokeBool_ReturnsFalseAndDefault_OnException() {
-        int context = 1;
+    public void AnonymousClosureFunc_TryInvokeBool_ReturnsFalseAndDefault_OnContextTypeMismatch() {
+        string context = "not an int";
         var anon = AnonymousClosure.Func<int>(AnonymousValue.From(context),
-            (Func<int, int>)((int ctx) => throw new InvalidCastException("fail")));
+            (Func<int, int>)((int ctx) => throw new AssertionException("The delegate must not run when the context has the wrong type.")));
 
         bool success = anon.TryInvoke(out int result);
         

@@ -251,6 +251,8 @@ else {
 If invoking an anonymous closure as if it was a delegate type that it isn't, 
 it will throw unless you use the TryInvoke methods which will return a `Result` indicating success or failure.
 The result will also contain the exception if the invocation fails and return value if invoking a func successfully.
+An exception thrown by the delegate itself is your own error, not a wrong call, so `TryInvoke` rethrows it
+unless you pass `ExceptionHandlingPolicy.HandleAll`.
 
 #### Type Checking and Invocation
 

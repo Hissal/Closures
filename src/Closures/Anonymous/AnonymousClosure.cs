@@ -158,15 +158,15 @@ public partial record struct AnonymousClosure : IAnonymousClosure {
     /// the exception handling here is for incorrect delegate types.
     /// </remarks>
     public Result TryInvoke(ExceptionHandlingPolicy exceptionHandlingPolicy = ExceptionHandlingPolicy.HandleExpected) {
+        var delegateRunning = false;
         try {
+            AnonymousInvokers.GetActionInvoker(Delegate);
+            AnonymousClosureUtil.EnsureContextFits(Delegate, anonymousContext);
+            delegateRunning = true;
             Invoke();
             return Result.Success();
         }
-        catch (Exception e) {
-            // Ignore exceptions that are expected from delegate invocation
-            if (AnonymousClosureUtil.ShouldThrow(e, exceptionHandlingPolicy))
-                throw;
-
+        catch (Exception e) when (AnonymousClosureUtil.ShouldHandle(e, exceptionHandlingPolicy, delegateRunning)) {
             return Result.Failure(e);
         }
     }
@@ -182,15 +182,15 @@ public partial record struct AnonymousClosure : IAnonymousClosure {
     /// the exception handling here is for incorrect delegate types.
     /// </remarks>
     public Result TryInvoke<TArg>(TArg arg, ExceptionHandlingPolicy exceptionHandlingPolicy = ExceptionHandlingPolicy.HandleExpected) {
+        var delegateRunning = false;
         try {
+            AnonymousInvokers.GetActionInvoker<TArg>(Delegate);
+            AnonymousClosureUtil.EnsureContextFits(Delegate, anonymousContext);
+            delegateRunning = true;
             Invoke(arg);
             return Result.Success();
         }
-        catch (Exception e) {
-            // Ignore exceptions that are expected from delegate invocation
-            if (AnonymousClosureUtil.ShouldThrow(e, exceptionHandlingPolicy))
-                throw;
-
+        catch (Exception e) when (AnonymousClosureUtil.ShouldHandle(e, exceptionHandlingPolicy, delegateRunning)) {
             return Result.Failure(e);
         }
     }
@@ -206,15 +206,15 @@ public partial record struct AnonymousClosure : IAnonymousClosure {
     /// the exception handling here is for incorrect delegate types.
     /// </remarks>
     public Result TryInvoke<TArg>(ref TArg arg, ExceptionHandlingPolicy exceptionHandlingPolicy = ExceptionHandlingPolicy.HandleExpected) {
+        var delegateRunning = false;
         try {
+            AnonymousInvokers.GetActionInvoker<TArg>(Delegate);
+            AnonymousClosureUtil.EnsureContextFits(Delegate, anonymousContext);
+            delegateRunning = true;
             Invoke(ref arg);
             return Result.Success();
         }
-        catch (Exception e) {
-            // Ignore exceptions that are expected from delegate invocation
-            if (AnonymousClosureUtil.ShouldThrow(e, exceptionHandlingPolicy))
-                throw;
-
+        catch (Exception e) when (AnonymousClosureUtil.ShouldHandle(e, exceptionHandlingPolicy, delegateRunning)) {
             return Result.Failure(e);
         }
     }
@@ -229,15 +229,15 @@ public partial record struct AnonymousClosure : IAnonymousClosure {
     /// the exception handling here is for incorrect delegate types.
     /// </remarks>
     public Result<TReturn> TryInvoke<TReturn>(ExceptionHandlingPolicy exceptionHandlingPolicy = ExceptionHandlingPolicy.HandleExpected) {
+        var delegateRunning = false;
         try {
+            AnonymousInvokers.GetFuncInvoker<TReturn>(Delegate);
+            AnonymousClosureUtil.EnsureContextFits(Delegate, anonymousContext);
+            delegateRunning = true;
             var result = Invoke<TReturn>();
             return Result<TReturn>.Success(result!);
         }
-        catch (Exception e) {
-            // Ignore exceptions that are expected from delegate invocation
-            if (AnonymousClosureUtil.ShouldThrow(e, exceptionHandlingPolicy))
-                throw;
-
+        catch (Exception e) when (AnonymousClosureUtil.ShouldHandle(e, exceptionHandlingPolicy, delegateRunning)) {
             return Result<TReturn>.Failure(e);
         }
     }
@@ -254,15 +254,15 @@ public partial record struct AnonymousClosure : IAnonymousClosure {
     /// the exception handling here is for incorrect delegate types.
     /// </remarks>
     public Result<TReturn> TryInvoke<TArg, TReturn>(TArg arg, ExceptionHandlingPolicy exceptionHandlingPolicy = ExceptionHandlingPolicy.HandleExpected) {
+        var delegateRunning = false;
         try {
+            AnonymousInvokers.GetFuncInvoker<TArg, TReturn>(Delegate);
+            AnonymousClosureUtil.EnsureContextFits(Delegate, anonymousContext);
+            delegateRunning = true;
             var result = Invoke<TArg, TReturn>(arg);
             return Result<TReturn>.Success(result!);
         }
-        catch (Exception e) {
-            // Ignore exceptions that are expected from delegate invocation
-            if (AnonymousClosureUtil.ShouldThrow(e, exceptionHandlingPolicy))
-                throw;
-
+        catch (Exception e) when (AnonymousClosureUtil.ShouldHandle(e, exceptionHandlingPolicy, delegateRunning)) {
             return Result<TReturn>.Failure(e);
         }
     }
@@ -279,15 +279,15 @@ public partial record struct AnonymousClosure : IAnonymousClosure {
     /// the exception handling here is for incorrect delegate types.
     /// </remarks>
     public Result<TReturn> TryInvoke<TArg, TReturn>(ref TArg arg, ExceptionHandlingPolicy exceptionHandlingPolicy = ExceptionHandlingPolicy.HandleExpected) {
+        var delegateRunning = false;
         try {
+            AnonymousInvokers.GetFuncInvoker<TArg, TReturn>(Delegate);
+            AnonymousClosureUtil.EnsureContextFits(Delegate, anonymousContext);
+            delegateRunning = true;
             var result = Invoke<TArg, TReturn>(ref arg);
             return Result<TReturn>.Success(result!);
         }
-        catch (Exception e) {
-            // Ignore exceptions that are expected from delegate invocation
-            if (AnonymousClosureUtil.ShouldThrow(e, exceptionHandlingPolicy))
-                throw;
-
+        catch (Exception e) when (AnonymousClosureUtil.ShouldHandle(e, exceptionHandlingPolicy, delegateRunning)) {
             return Result<TReturn>.Failure(e);
         }
     }
