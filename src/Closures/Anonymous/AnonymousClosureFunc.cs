@@ -46,15 +46,15 @@ public record struct AnonymousClosureFunc<TReturn> : IClosureFunc<AnonymousValue
     /// the exception handling here is for incorrect delegate types.
     /// </remarks>
     public bool TryInvoke(out TReturn returnValue, ExceptionHandlingPolicy exceptionHandlingPolicy = ExceptionHandlingPolicy.HandleExpected) {
+        var delegateRunning = false;
         try {
+            AnonymousInvokers.GetFuncInvoker<TReturn>(Delegate);
+            AnonymousClosureUtil.EnsureContextFits(Delegate, anonymousContext);
+            delegateRunning = true;
             returnValue = Invoke();
             return true;
         }
-        catch (Exception e) {
-            if (AnonymousClosureUtil.ShouldThrow(e, exceptionHandlingPolicy)) {
-                throw;
-            }
-            
+        catch (Exception e) when (AnonymousClosureUtil.ShouldHandle(e, exceptionHandlingPolicy, delegateRunning)) {
             returnValue = default!;
             return false;
         }
@@ -70,16 +70,15 @@ public record struct AnonymousClosureFunc<TReturn> : IClosureFunc<AnonymousValue
     /// the exception handling here is for incorrect delegate types.
     /// </remarks>
     public Result<TReturn> TryInvoke(ExceptionHandlingPolicy exceptionHandlingPolicy = ExceptionHandlingPolicy.HandleExpected) {
+        var delegateRunning = false;
         try {
+            AnonymousInvokers.GetFuncInvoker<TReturn>(Delegate);
+            AnonymousClosureUtil.EnsureContextFits(Delegate, anonymousContext);
+            delegateRunning = true;
             var result = Invoke();
             return Result<TReturn>.Success(result);
         }
-        catch (Exception e) {
-            // Ignore exceptions that are expected from delegate invocation
-            if (AnonymousClosureUtil.ShouldThrow(e, exceptionHandlingPolicy)) {
-                throw;
-            }
-
+        catch (Exception e) when (AnonymousClosureUtil.ShouldHandle(e, exceptionHandlingPolicy, delegateRunning)) {
             return Result<TReturn>.Failure(e);
         }
     }
@@ -161,15 +160,15 @@ public record struct AnonymousClosureFunc<TArg, TReturn> : IClosureRefFunc<Anony
     /// </remarks>
     public bool TryInvoke(TArg arg, out TReturn returnValue,
         ExceptionHandlingPolicy exceptionHandlingPolicy = ExceptionHandlingPolicy.HandleExpected) {
+        var delegateRunning = false;
         try {
+            AnonymousInvokers.GetFuncInvoker<TArg, TReturn>(Delegate);
+            AnonymousClosureUtil.EnsureContextFits(Delegate, anonymousContext);
+            delegateRunning = true;
             returnValue = Invoke(arg);
             return true;
         }
-        catch (Exception e) {
-            if (AnonymousClosureUtil.ShouldThrow(e, exceptionHandlingPolicy)) {
-                throw;
-            }
-
+        catch (Exception e) when (AnonymousClosureUtil.ShouldHandle(e, exceptionHandlingPolicy, delegateRunning)) {
             returnValue = default!;
             return false;
         }
@@ -187,16 +186,15 @@ public record struct AnonymousClosureFunc<TArg, TReturn> : IClosureRefFunc<Anony
     /// </remarks>
     public Result<TReturn> TryInvoke(TArg arg,
         ExceptionHandlingPolicy exceptionHandlingPolicy = ExceptionHandlingPolicy.HandleExpected) {
+        var delegateRunning = false;
         try {
+            AnonymousInvokers.GetFuncInvoker<TArg, TReturn>(Delegate);
+            AnonymousClosureUtil.EnsureContextFits(Delegate, anonymousContext);
+            delegateRunning = true;
             var result = Invoke(ref arg);
             return Result<TReturn>.Success(result);
         }
-        catch (Exception e) {
-            // Ignore exceptions that are expected from delegate invocation
-            if (AnonymousClosureUtil.ShouldThrow(e, exceptionHandlingPolicy)) {
-                throw;
-            }
-
+        catch (Exception e) when (AnonymousClosureUtil.ShouldHandle(e, exceptionHandlingPolicy, delegateRunning)) {
             return Result<TReturn>.Failure(e);
         }
     }
@@ -214,15 +212,15 @@ public record struct AnonymousClosureFunc<TArg, TReturn> : IClosureRefFunc<Anony
     /// </remarks>
     public bool TryInvoke(ref TArg arg, out TReturn returnValue,
         ExceptionHandlingPolicy exceptionHandlingPolicy = ExceptionHandlingPolicy.HandleExpected) {
+        var delegateRunning = false;
         try {
+            AnonymousInvokers.GetFuncInvoker<TArg, TReturn>(Delegate);
+            AnonymousClosureUtil.EnsureContextFits(Delegate, anonymousContext);
+            delegateRunning = true;
             returnValue = Invoke(arg);
             return true;
         }
-        catch (Exception e) {
-            if (AnonymousClosureUtil.ShouldThrow(e, exceptionHandlingPolicy)) {
-                throw;
-            }
-
+        catch (Exception e) when (AnonymousClosureUtil.ShouldHandle(e, exceptionHandlingPolicy, delegateRunning)) {
             returnValue = default!;
             return false;
         }
@@ -240,16 +238,15 @@ public record struct AnonymousClosureFunc<TArg, TReturn> : IClosureRefFunc<Anony
     /// </remarks>
     public Result<TReturn> TryInvoke(ref TArg arg,
         ExceptionHandlingPolicy exceptionHandlingPolicy = ExceptionHandlingPolicy.HandleExpected) {
+        var delegateRunning = false;
         try {
+            AnonymousInvokers.GetFuncInvoker<TArg, TReturn>(Delegate);
+            AnonymousClosureUtil.EnsureContextFits(Delegate, anonymousContext);
+            delegateRunning = true;
             var result = Invoke(ref arg);
             return Result<TReturn>.Success(result);
         }
-        catch (Exception e) {
-            // Ignore exceptions that are expected from delegate invocation
-            if (AnonymousClosureUtil.ShouldThrow(e, exceptionHandlingPolicy)) {
-                throw;
-            }
-
+        catch (Exception e) when (AnonymousClosureUtil.ShouldHandle(e, exceptionHandlingPolicy, delegateRunning)) {
             return Result<TReturn>.Failure(e);
         }
     }
