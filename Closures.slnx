@@ -19,6 +19,7 @@
   </Folder>
   <Folder Name="/src/">
     <Project Path="src/Closures/Closures.csproj" />
+    <Project Path="src/Closures.Generators/Closures.Generators.csproj" />
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/Closures.Tests/Closures.Tests.csproj" />

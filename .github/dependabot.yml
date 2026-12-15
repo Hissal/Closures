@@ -9,6 +9,10 @@ updates:
     commit-message:
       prefix: chore
       include: scope
+    # The version the source generator builds against decides the oldest
+    # compiler, and so the oldest Unity, that can run it.
+    ignore:
+      - dependency-name: Microsoft.CodeAnalysis.CSharp
     groups:
       nuget-minor-and-patch:
         update-types:

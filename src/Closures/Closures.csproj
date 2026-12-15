@@ -36,6 +36,13 @@
         </PackageReference>
     </ItemGroup>
 
+    <!-- The generator for Scoped() ships in this package, in the folder the
+         compiler and NuGetForUnity load analyzers from. -->
+    <ItemGroup>
+        <ProjectReference Include="..\Closures.Generators\Closures.Generators.csproj" ReferenceOutputAssembly="false" PrivateAssets="all" SetTargetFramework="TargetFramework=netstandard2.0"/>
+        <None Include="..\Closures.Generators\bin\$(Configuration)\netstandard2.0\Closures.Generators.dll" Pack="true" PackagePath="analyzers/dotnet/cs" Visible="false"/>
+    </ItemGroup>
+
     <ItemGroup>
         <!-- Include, not Update: pack runs in the cross-targeting outer
              build, which has no default None items to update. -->

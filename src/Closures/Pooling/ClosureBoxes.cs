@@ -1,4 +1,6 @@
-﻿namespace Closures;
+﻿using Closures.CompilerServices;
+
+namespace Closures;
 
 internal sealed class ActionBox<TContext> : DelegateBox<ActionBox<TContext>, ClosureAction<TContext>> {
     public readonly Action Delegate;

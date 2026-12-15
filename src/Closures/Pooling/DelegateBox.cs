@@ -1,16 +1,23 @@
-﻿using System.Diagnostics.CodeAnalysis;
+﻿using System.ComponentModel;
+using System.Diagnostics.CodeAnalysis;
 using System.Runtime.CompilerServices;
 
-namespace Closures;
+namespace Closures.CompilerServices;
 
 /// <summary>
 /// A reusable object with one permanent delegate that invokes whichever closure the
 /// box holds. Idle boxes wait in a per-thread list, so a box rented and returned on
 /// the same thread costs no allocation and no locking.
 /// </summary>
+/// <remarks>
+/// Public only for the overloads the source generator writes into other assemblies; do not
+/// use it directly. Compiled assemblies depend on its public and protected members, so
+/// removing or changing one is a breaking change.
+/// </remarks>
 /// <typeparam name="TSelf">The deriving box type; each has its own idle list.</typeparam>
 /// <typeparam name="TClosure">The closure type the box holds.</typeparam>
-internal abstract class DelegateBox<TSelf, TClosure>
+[EditorBrowsable(EditorBrowsableState.Never)]
+public abstract class DelegateBox<TSelf, TClosure>
     where TSelf : DelegateBox<TSelf, TClosure>
     where TClosure : struct {
     /// <summary>More than nested use on one thread normally needs.</summary>
@@ -55,7 +62,7 @@ internal abstract class DelegateBox<TSelf, TClosure>
     [DoesNotReturn]
     protected static void ThrowLateCall() => throw new ObjectDisposedException(
         objectName: null,
-        "A delegate from UseScoped was called after its scope ended. "
+        "A delegate from UseScoped or Scoped was called after its scope ended. "
         + "The method it was passed to kept it; give that method a delegate that stays valid instead.");
 
     [DoesNotReturn]
