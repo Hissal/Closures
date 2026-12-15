@@ -9,7 +9,7 @@ public static partial class ClosureExtensions {
     /// <remarks>
     /// Every call allocates, about as much as a lambda that captures the context, and
     /// returns a different delegate. To unsubscribe an event handler, keep the delegate
-    /// that was added, or use a <see cref="ClosureSlot{TContext}"/>.
+    /// that was added, or use a <see cref="ClosureActionSlot{TContext}"/>.
     /// </remarks>
     /// <param name="closure">The closure the delegate invokes.</param>
     /// <returns>A delegate that stays valid.</returns>

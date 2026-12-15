@@ -181,7 +181,7 @@ public static partial class ClosureExtensions {
     /// <typeparam name="TContext">The type of the captured context.</typeparam>
     /// <param name="closure">The closure to convert.</param>
     /// <returns>An <see cref="Action"/> that invokes the closure with its captured context.</returns>
-    [Obsolete("Keeps every converted closure in memory. Use ToAction(), or ClosureSlot if you need to unsubscribe. Will be removed in 2.0.")]
+    [Obsolete("Keeps every converted closure in memory. Use ToAction(), or ClosureActionSlot if you need to unsubscribe. Will be removed in 2.0.")]
     public static Action AsAction<TContext>(this ClosureAction<TContext> closure) => ClosureToAction<TContext>.AsAction(closure);
 
     /// <summary>
@@ -191,7 +191,7 @@ public static partial class ClosureExtensions {
     /// <typeparam name="TArg">The type of the argument.</typeparam>
     /// <param name="closure">The closure to convert.</param>
     /// <returns>An <see cref="Action{TArg}"/> that invokes the closure with its captured context and the provided argument.</returns>
-    [Obsolete("Keeps every converted closure in memory. Use ToAction(), or ClosureSlot if you need to unsubscribe. Will be removed in 2.0.")]
+    [Obsolete("Keeps every converted closure in memory. Use ToAction(), or ClosureActionSlot if you need to unsubscribe. Will be removed in 2.0.")]
     public static Action<TArg> AsAction<TContext, TArg>(this ClosureAction<TContext, TArg> closure) => ClosureToAction<TContext, TArg>.AsAction(closure);
 
     /// <summary>

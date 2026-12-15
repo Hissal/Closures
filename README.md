@@ -341,7 +341,7 @@ method calls the delegate:
 |-------------------------------|-----|--------------------|
 | Before it returns | [`UseScoped`](#passing-a-closure-without-allocating) | No |
 | Exactly once, later, on any thread | [`Once`](#passing-a-closure-that-is-called-once-later) | No |
-| Many times, or you need to unsubscribe | [`ClosureSlot`](#reusing-one-delegate-for-many-calls) | No, only the slot itself |
+| Many times, or you need to unsubscribe | [`ClosureActionSlot`](#reusing-one-delegate-for-many-calls) | No, only the slot itself |
 | You don't know | [`ToAction` / `ToFunc`](#converting-to-a-new-delegate) | Yes, but always safe |
 
 ### Converting to a new delegate
@@ -370,7 +370,7 @@ actionWithArg.Invoke(5); // Output: Context: 10, Arg: 5
 > converted closure in memory until `ClosureManager.ClearCache()` is called. Pick a
 > replacement from the table above. In particular, `event -= closure.AsAction()` worked only
 > because of that cache. `event -= closure.ToAction()` compiles but removes nothing, because
-> each call returns a new delegate; use a `ClosureSlot` there.
+> each call returns a new delegate; use a `ClosureActionSlot` there.
 
 ### Passing a closure without allocating
 
