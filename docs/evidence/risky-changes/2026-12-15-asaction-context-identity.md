@@ -29,7 +29,7 @@ None.
 The fix removes the wrong-context bug for reference-type contexts and keeps the cache's sharing for value-type contexts and for the same object. Callers who relied on two equal objects sharing one delegate (for example unsubscribing with `-=` through a different but equal object) now get two delegates; no public caller does this.
 
 ## Approval
-approval pending
+Owner (@Hissal): approved on 2026-12-15 for matching reference-type contexts by identity in the AsAction/AsFunc caches, released as a non-breaking fix.
 
 ## Post-ship check
 There is no telemetry. After release, watch the repository's issues for reports of `-=` no longer removing a handler converted with `AsAction`.
