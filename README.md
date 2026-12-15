@@ -35,16 +35,19 @@ that calls you back (`CallbackBenchmarks`):
 
 | Method                | Mean     | Allocated |
 |-----------------------|---------:|----------:|
-| CapturingLambda       | 43.0 ns  |      88 B |
-| StaticLambdaWithState |  2.0 ns  |         - |
-| ClosureFunc           |  2.3 ns  |         - |
-| AnonymousClosureFunc  | 68.0 ns  |         - |
+| CapturingLambda       | 40.6 ns  |      88 B |
+| StaticLambdaWithState |  1.9 ns  |         - |
+| ClosureFunc           |  1.7 ns  |         - |
+| ClosureFuncUseScoped  | 27.1 ns  |         - |
+| AnonymousClosureFunc  | 61.8 ns  |         - |
 
 A lambda that captures a local allocates a closure object and a delegate
 every time it is created. A closure struct pairs the context with a static
 delegate, so building one allocates nothing. It costs the same as the plain
 .NET pattern of a static lambda plus a state argument
 (`StaticLambdaWithState`); what the closure adds is carrying both as one value.
+`ClosureFuncUseScoped` passes the closure to a method that only takes a plain
+delegate; see [Passing a closure without allocating](#passing-a-closure-without-allocating).
 
 Calling a closure that already exists costs about as much as calling a
 delegate. The saving is in creating it. Anonymous closures avoid the
@@ -364,6 +367,48 @@ Converting the same closure again and again (`ConversionBenchmarks`):
 |--------------|--------:|----------:|
 | WrapInLambda | 59.1 ns |      96 B |
 | AsFunc       | 29.4 ns |         - |
+
+### Passing a closure without allocating
+
+Use `UseScoped` when a method takes a plain delegate and calls it before returning,
+such as `List<T>.ForEach` or `Parallel.For`. It lends you a delegate that invokes the
+closure, and takes it back when your callback returns. Nothing is allocated after the
+first use, even with a different context on every call:
+
+```csharp
+void DamageAll(List<Enemy> enemies, int damage) {
+    Closure.Action(damage, static (int damage, Enemy enemy) => enemy.Health -= damage)
+        .UseScoped(enemies, static (enemies, hit) => enemies.ForEach(hit));
+}
+```
+
+The first argument is passed on to your callback, so the callback can be `static` and
+captures nothing. `UseScoped` returns whatever the callback returns:
+
+```csharp
+int GetPrice(ConcurrentDictionary<int, int> prices, int itemId, int basePrice) =>
+    Closure.Func(basePrice, static (int basePrice, int itemId) => basePrice * itemId)
+        .UseScoped((prices, itemId), static (args, calculate) => args.prices.GetOrAdd(args.itemId, calculate));
+```
+
+`UseScoped` works with `ClosureAction` and `ClosureFunc`, with or without an argument.
+The delegate is always an `Action` or `Func`. Converting it to another delegate type, such
+as the `Predicate<T>` that `List<T>.RemoveAll` takes, allocates a new delegate.
+
+**Do not use it** when the method keeps the delegate and calls it later: events, timers,
+`async` methods, or anything else that stores it. The delegate object is reused, so a call
+after the scope has ended throws `ObjectDisposedException` at first, but silently runs a
+*different* closure once the object has been lent out again.
+
+If you are not sure whether a method keeps the delegate, turn on `DetectLateCalls` at
+startup in development builds. Delegates are then never reused, so every late call throws.
+Each use allocates while it is on, so leave it off in release builds:
+
+```csharp
+#if DEBUG
+ClosureManager.DetectLateCalls = true;
+#endif
+```
 
 ## Cache Management
 
