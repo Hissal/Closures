@@ -1,0 +1,51 @@
+using System.Runtime.CompilerServices;
+using BenchmarkDotNet.Attributes;
+using Closures;
+using Closures.Anonymous;
+
+namespace ClosureBenchmarks;
+
+/// <summary>
+/// The case the library exists for: hand some state to code that calls
+/// you back. Each benchmark builds the callback and passes it to a method
+/// the JIT may not inline, as a real API would be, so nothing can be
+/// folded away and a capturing lambda really escapes to the heap.
+/// </summary>
+/// <remarks>
+/// "StaticLambdaWithState" is the plain .NET answer to the same problem
+/// (a static lambda plus a state argument, as in
+/// <c>ConcurrentDictionary.GetOrAdd(key, factory, arg)</c>); it needs no
+/// library and is the fair baseline for <see cref="ClosureFunc{TContext,TResult}"/>.
+/// </remarks>
+[MemoryDiagnoser]
+public class CallbackBenchmarks {
+    int value = 100;
+
+    [Benchmark(Baseline = true)]
+    public int CapturingLambda() {
+        var local = value;
+        return Call(() => local + 1);
+    }
+
+    [Benchmark]
+    public int StaticLambdaWithState() => Call(static state => state + 1, value);
+
+    [Benchmark]
+    public int ClosureFunc() => Call(Closure.Func(value, static context => context + 1));
+
+    [Benchmark]
+    public int AnonymousClosureFunc() =>
+        Call(AnonymousClosure.Func(value, static (int context) => context + 1));
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    static int Call(Func<int> callback) => callback();
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    static int Call<TState>(Func<TState, int> callback, TState state) => callback(state);
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    static int Call<TContext>(ClosureFunc<TContext, int> closure) => closure.Invoke();
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    static int Call(AnonymousClosureFunc<int> closure) => closure.Invoke();
+}

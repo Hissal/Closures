@@ -30,19 +30,36 @@ For Unity refer to the [Unity](#unity) section.
 
 ## Benchmark Results
 
-| Method        |      Mean |     Error |    StdDev | Allocated |
-|---------------|----------:|----------:|----------:|----------:|
-| Action        | 6.7512 ns | 0.0819 ns | 0.0726 ns |      88 B |
-| ClosureAction | 0.0103 ns | 0.0046 ns | 0.0043 ns |         - |
+Building a callback and handing it to a method, as you would with any API
+that calls you back (`CallbackBenchmarks`):
 
-With the benchmark results we can see that using closures is significantly faster than using regular actions or functions that capture variables in a lambda expression.
+| Method                | Mean     | Allocated |
+|-----------------------|---------:|----------:|
+| CapturingLambda       | 43.0 ns  |      88 B |
+| StaticLambdaWithState |  2.0 ns  |         - |
+| ClosureFunc           |  2.3 ns  |         - |
+| AnonymousClosureFunc  | 68.0 ns  |         - |
 
-The closure struct has a negligible allocation overhead compared to the action that captures variables in a lambda expression.
-This is due to the lambda expressions having to box the captured variables and allocate them on the heap,
-while the closure struct captures the context by value and does not require heap allocation.
+A lambda that captures a local allocates a closure object and a delegate
+every time it is created. A closure struct pairs the context with a static
+delegate, so building one allocates nothing. It costs the same as the plain
+.NET pattern of a static lambda plus a state argument
+(`StaticLambdaWithState`); what the closure adds is carrying both as one value.
 
-On top of this since the lambda is capturing the variable it has to allocate a new delegate instance every time it is created
-while the closure struct allows for a stateless delegates making it a static method behind the scenes.
+Calling a closure that already exists costs about as much as calling a
+delegate. The saving is in creating it. Anonymous closures avoid the
+allocation for primitive and reference contexts, but they look up their
+invoker at run time and are slower than the lambda they replace.
+
+Measured with BenchmarkDotNet 0.15.8 on .NET 10.0.16, Linux x64, 4 vCPU
+virtual machine. Timings on a VM are noisy; compare ratios, not absolute
+numbers. To run the benchmarks yourself:
+
+```bash
+dotnet run -c Release --project sandbox/Closures.Benchmarks -- --filter '*'
+```
+
+`--filter '*Callback*'` runs one class; `--job short` gives a faster, rougher run.
 
 ## Table of Contents
 - [Basic Closures](#basic-closures)
