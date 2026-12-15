@@ -149,6 +149,20 @@ public struct RefClosure {
     
 public static class ClosureManager {
     public static event Action? OnCacheClear;
+
+    /// <summary>
+    /// Makes every late call of a pooled delegate throw. Off by default; turn it on
+    /// at startup in development builds to find APIs that keep a delegate too long.
+    /// </summary>
+    /// <remarks>
+    /// Pooled delegates, such as the one
+    /// <see cref="ClosureExtensions.UseScoped{TContext, TState}(ClosureAction{TContext}, TState, Action{TState, Action})">UseScoped</see>
+    /// passes to its callback, must not be called after their scope ends. Normally
+    /// such a call throws <see cref="ObjectDisposedException"/> only until the
+    /// delegate is reused; after that it silently runs the closure that reuses it.
+    /// While this is on, delegates are never reused, so each use allocates one.
+    /// </remarks>
+    public static bool DetectLateCalls { get; set; }
         
     /// <summary>
     /// Clears all caches in the system.
@@ -158,7 +172,7 @@ public static class ClosureManager {
     }
 }
     
-public static class ClosureExtensions {
+public static partial class ClosureExtensions {
     /// <summary>
     /// Converts a <see cref="ClosureAction{TContext}"/> to a parameterless <see cref="Action"/> delegate.
     /// </summary>

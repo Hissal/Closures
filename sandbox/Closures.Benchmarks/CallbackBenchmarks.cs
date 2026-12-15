@@ -33,6 +33,12 @@ public class CallbackBenchmarks {
     [Benchmark]
     public int ClosureFunc() => Call(Closure.Func(value, static context => context + 1));
 
+    /// <summary>The same closure, for a method that only takes a plain delegate.</summary>
+    [Benchmark]
+    public int ClosureFuncUseScoped() =>
+        Closure.Func(value, static context => context + 1)
+            .UseScoped(0, static (_, callback) => Call(callback));
+
     [Benchmark]
     public int AnonymousClosureFunc() =>
         Call(AnonymousClosure.Func(value, static (int context) => context + 1));
