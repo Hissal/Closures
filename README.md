@@ -291,11 +291,18 @@ if (anonClosure.Is<ClosureFunc<string, int>>()) {
 With the flexibility comes some performance overhead compared to strongly-typed closures, so use them judiciously in performance-critical scenarios.
 If possible converting back to strongly-typed closures is recommended.
 
-| Method                    |       Mean |     Error |    StdDev | Allocated |
-|---------------------------|-----------:|----------:|----------:|----------:|
-| Action                    |  4.7119 ns | 0.0502 ns | 0.0445 ns |      88 B |
-| ClosureAction             |  0.0221 ns | 0.0044 ns | 0.0039 ns |         - |
-| ClosureAction_AsAnonymous | 25.8292 ns | 0.0883 ns | 0.0783 ns |         - |
+Building a callback and handing it to a method (`CallbackBenchmarks`), and
+calling one that already exists (`InvocationBenchmarks`):
+
+| Method                | Build and pass | Call existing | Allocated |
+|-----------------------|---------------:|--------------:|----------:|
+| CapturingLambda       |        43.0 ns |        0.3 ns |      88 B |
+| ClosureFunc           |         2.3 ns |        0.4 ns |         - |
+| AnonymousClosureFunc  |        68.0 ns |       11.7 ns |         - |
+
+An anonymous closure with a context that is not a primitive (an enum or
+your own struct) boxes it: 24 B for a two-`int` struct, once when created
+and again on every call of a mutating closure.
 
 ### Custom Closure
 You can use `Closure.Custom<TContext, TDelegate>(TContext, TDelegate)` to create a closure with a custom delegate type.
@@ -349,10 +356,12 @@ Where this can be useful is for example when you want to pass a callback to a me
 In this case, you can create a closure and convert it to a delegate, which will be cached for subsequent conversions,
 making it essentially allocation free.
 
-| Method                 |     Mean |     Error |    StdDev | Allocated |
-|------------------------|---------:|----------:|----------:|----------:|
-| Action                 | 4.850 ns | 0.0602 ns | 0.0563 ns |      88 B |
-| ClosureAction_AsAction | 8.985 ns | 0.0445 ns | 0.0395 ns |         - |
+Converting the same closure again and again (`ConversionBenchmarks`):
+
+| Method       |    Mean | Allocated |
+|--------------|--------:|----------:|
+| WrapInLambda | 59.1 ns |      96 B |
+| AsFunc       | 29.4 ns |         - |
 
 ## Cache Management
 
