@@ -1,5 +1,34 @@
 # Changelog
 
+## [1.2.0](https://github.com/Hissal/Closures/compare/1.1.0...1.2.0) (2026-12-15)
+
+
+### Features
+
+* add ClosureActionSlot and ClosureFuncSlot for repeated calls ([#31](https://github.com/Hissal/Closures/issues/31)) ([1dd9b44](https://github.com/Hissal/Closures/commit/1dd9b442996ef243dd46952ad5a14bcdf06bee07))
+* add Once for closures that are called once, later ([#29](https://github.com/Hissal/Closures/issues/29)) ([0039ba7](https://github.com/Hissal/Closures/commit/0039ba7bd068fc1572211f1b30974ebb72875973))
+* add Scoped, backed by a source generator ([#33](https://github.com/Hissal/Closures/issues/33)) ([00af504](https://github.com/Hissal/Closures/commit/00af50428dcb27df02bf7c2659eb0ba585ab3993))
+* add ToAction and ToFunc, and mark AsAction and AsFunc obsolete ([#32](https://github.com/Hissal/Closures/issues/32)) ([ead0d3a](https://github.com/Hissal/Closures/commit/ead0d3ab6d0327c4b47e0f7f7ae818fd955e6dd0))
+* add UseScoped for passing closures without allocating ([#28](https://github.com/Hissal/Closures/issues/28)) ([f7f2dbb](https://github.com/Hissal/Closures/commit/f7f2dbb72b6be3883d713ac1e3d23ea3fd593433))
+
+
+### Bug Fixes
+
+* bind AsAction and AsFunc to the context they were given ([#20](https://github.com/Hissal/Closures/issues/20)) ([ec5d667](https://github.com/Hissal/Closures/commit/ec5d66705bc3027569166832d26cfc132d26423e))
+* let TryInvoke rethrow exceptions thrown by the delegate ([#22](https://github.com/Hissal/Closures/issues/22)) ([6833b27](https://github.com/Hissal/Closures/commit/6833b273b47e96b43a8c5d753b0f3168811a83b4))
+* make HandleAll and HandleNone do what their names say ([#21](https://github.com/Hissal/Closures/issues/21)) ([43f2d9e](https://github.com/Hissal/Closures/commit/43f2d9e86d78db9596f87c47b543c8fa658a9ab0))
+* stop closure creation from allocating under IL2CPP ([#27](https://github.com/Hissal/Closures/issues/27)) ([1302759](https://github.com/Hissal/Closures/commit/1302759cd6a5cae46455e04b0e947ce08a770b98))
+
+
+### Documentation
+
+* **unity:** replace UPM package with NuGetForUnity install ([#12](https://github.com/Hissal/Closures/issues/12)) ([e21b352](https://github.com/Hissal/Closures/commit/e21b3523625ca018892a5cda71b518fa52020c4f))
+
+
+### Build System
+
+* stop building the generator twice in parallel ([#35](https://github.com/Hissal/Closures/issues/35)) ([a4fd152](https://github.com/Hissal/Closures/commit/a4fd1528105c284a8e34a23de4401a7ed7da382a))
+
 ## [1.1.0](https://github.com/Hissal/Closures/compare/1.0.0...1.1.0) (2026-12-14)
 
 
