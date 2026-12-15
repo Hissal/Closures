@@ -36,7 +36,7 @@
     <ItemGroup>
       <ProjectReference Include="..\..\src\Closures\Closures.csproj" SetTargetFramework="TargetFramework=$(ClosuresTargetFramework)" />
       <!-- Runs on this project, for ScopedTest, and is called by the generator's own tests. -->
-      <ProjectReference Include="..\..\src\Closures.Generators\Closures.Generators.csproj" SetTargetFramework="TargetFramework=netstandard2.0" OutputItemType="Analyzer" ReferenceOutputAssembly="true" />
+      <ProjectReference Include="..\..\src\Closures.Generators\Closures.Generators.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="true" />
     </ItemGroup>
 
     <!--
