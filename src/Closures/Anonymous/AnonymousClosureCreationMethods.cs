@@ -9,9 +9,15 @@ public partial record struct AnonymousClosure {
     /// <param name="delegate">The delegate to encapsulate.</param>
     /// <param name="mutatingBehaviour">Specifies whether the context should be mutated or reset after invocation.</param>
     /// <returns>A new closure of type <typeparamref name="TClosure"/>.</returns>
+    /// <remarks>
+    /// The closure starts from <c>default</c>: a parameterless constructor or
+    /// field initializers declared by <typeparamref name="TClosure"/> do not run.
+    /// </remarks>
     public static TClosure Create<TClosure>(AnonymousValue context, Delegate @delegate, MutatingBehaviour mutatingBehaviour = MutatingBehaviour.Reset)
         where TClosure : struct, IAnonymousClosure {
-        return new TClosure {
+        // Not new TClosure(): on a type parameter that calls
+        // Activator.CreateInstance, which allocates under Unity's IL2CPP.
+        return default(TClosure) with {
             Context = context,
             Delegate = @delegate,
             MutatingBehaviour = mutatingBehaviour,

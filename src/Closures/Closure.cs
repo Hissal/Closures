@@ -47,9 +47,15 @@ public static class ClosureFactory {
     /// <param name="context">The context value to capture in the closure.</param>
     /// <param name="delegate">The delegate to associate with the closure.</param>
     /// <returns>A new <typeparamref name="TClosure"/> instance with its <c>Context</c> and <c>Delegate</c> properties initialized.</returns>
+    /// <remarks>
+    /// The closure starts from <c>default</c>: a parameterless constructor or
+    /// field initializers declared by <typeparamref name="TClosure"/> do not run.
+    /// </remarks>
     public static TClosure Create<TContext, TDelegate, TClosure>(TContext context, TDelegate @delegate)
         where TClosure : struct, IClosure<TContext, TDelegate> where TDelegate : Delegate
-        => new TClosure() {
+        // Not new TClosure(): on a type parameter that calls
+        // Activator.CreateInstance, which allocates under Unity's IL2CPP.
+        => default(TClosure) with {
             Delegate = @delegate,
             Context = context
         };
