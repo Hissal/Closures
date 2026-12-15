@@ -198,25 +198,29 @@ public static class ClosureExtensions {
     
 // ReSharper disable ConvertClosureToMethodGroup
 internal static class ClosureToAction<TContext> {
-    static readonly ConcurrentDictionary<ClosureAction<TContext>, Action> s_closureToActionMap = new ();
+    static readonly ConcurrentDictionary<ClosureAction<TContext>, Action> s_closureToActionMap =
+        new(ClosureKeyComparer<ClosureAction<TContext>, TContext, Action<TContext>>.Instance);
     static ClosureToAction() => ClosureManager.OnCacheClear += () => s_closureToActionMap.Clear();
     public static Action AsAction(ClosureAction<TContext> closure) => s_closureToActionMap.GetOrAdd(closure, c => () => c.Invoke());
 }
     
 internal static class ClosureToAction<TContext, TArg> {
-    static readonly ConcurrentDictionary<ClosureAction<TContext, TArg>, Action<TArg>> s_closureToActionMap = new ();
+    static readonly ConcurrentDictionary<ClosureAction<TContext, TArg>, Action<TArg>> s_closureToActionMap =
+        new(ClosureKeyComparer<ClosureAction<TContext, TArg>, TContext, Action<TContext, TArg>>.Instance);
     static ClosureToAction() => ClosureManager.OnCacheClear += () => s_closureToActionMap.Clear();
     public static Action<TArg> AsAction(ClosureAction<TContext, TArg> closure) => s_closureToActionMap.GetOrAdd(closure, c => arg => c.Invoke(arg));
 }
     
 internal static class ClosureToFunc<TContext, TResult> {
-    static readonly ConcurrentDictionary<ClosureFunc<TContext, TResult>, Func<TResult>> s_closureToFuncMap = new ();
+    static readonly ConcurrentDictionary<ClosureFunc<TContext, TResult>, Func<TResult>> s_closureToFuncMap =
+        new(ClosureKeyComparer<ClosureFunc<TContext, TResult>, TContext, Func<TContext, TResult>>.Instance);
     static ClosureToFunc() => ClosureManager.OnCacheClear += () => s_closureToFuncMap.Clear();
     public static Func<TResult> AsFunc(ClosureFunc<TContext, TResult> closure) => s_closureToFuncMap.GetOrAdd(closure, c => () => c.Invoke());
 }
     
 internal static class ClosureToFunc<TContext, TArg, TResult> {
-    static readonly ConcurrentDictionary<ClosureFunc<TContext, TArg, TResult>, Func<TArg, TResult>> s_closureToFuncMap = new ();
+    static readonly ConcurrentDictionary<ClosureFunc<TContext, TArg, TResult>, Func<TArg, TResult>> s_closureToFuncMap =
+        new(ClosureKeyComparer<ClosureFunc<TContext, TArg, TResult>, TContext, Func<TContext, TArg, TResult>>.Instance);
     static ClosureToFunc() => ClosureManager.OnCacheClear += () => s_closureToFuncMap.Clear();
     public static Func<TArg, TResult> AsFunc(ClosureFunc<TContext, TArg, TResult> closure) => s_closureToFuncMap.GetOrAdd(closure, c => arg => c.Invoke(arg));
 }
