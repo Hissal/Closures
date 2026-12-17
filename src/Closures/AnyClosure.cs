@@ -30,15 +30,15 @@ public static class AnyClosure {
 
     /// <summary>Returns <paramref name="value"/> as <typeparamref name="T"/>, which the invoker knows it is.</summary>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    internal static T As<T>(Delegate? value) where T : Delegate =>
+    internal static T As<T>(Delegate value) where T : Delegate =>
 #if NET
-        Unsafe.As<T>(value)!;
+        Unsafe.As<T>(value);
 #else
-        (T)value!;
+        (T)value;
 #endif
 
-    internal static InvalidOperationException DefaultInvoked(string type) =>
-        new($"This {type} is a default value, which has no delegate to invoke. Create one with AnyClosure.");
+    internal static InvalidOperationException NoDelegate(string type) =>
+        new($"This {type} has no delegate to invoke: it is a default value, or was created with a null delegate.");
 }
 
 /// <summary>
@@ -47,8 +47,8 @@ public static class AnyClosure {
 /// </summary>
 /// <remarks>
 /// Two closures are equal when their delegates are equal and their contexts have the
-/// same type and are equal by value. A default value has no delegate; invoking it throws
-/// <see cref="InvalidOperationException"/>. A stored closure keeps its context alive.
+/// same type and are equal by value. Invoking a default value, or one created with a null
+/// delegate, throws <see cref="InvalidOperationException"/>. A stored closure keeps its context alive.
 /// </remarks>
 public readonly struct AnyClosureAction : IEquatable<AnyClosureAction> {
     readonly Invoker? invoker;
@@ -63,8 +63,8 @@ public readonly struct AnyClosureAction : IEquatable<AnyClosureAction> {
 
     /// <summary>Calls the delegate with the context.</summary>
     public void Invoke() {
-        if (invoker is null)
-            throw AnyClosure.DefaultInvoked(nameof(AnyClosureAction));
+        if (invoker is null || @delegate is null)
+            throw AnyClosure.NoDelegate(nameof(AnyClosureAction));
         invoker.Invoke(@delegate, context);
     }
 
@@ -78,12 +78,12 @@ public readonly struct AnyClosureAction : IEquatable<AnyClosureAction> {
     public static bool operator !=(AnyClosureAction left, AnyClosureAction right) => !left.Equals(right);
 
     internal abstract class Invoker : AnyInvoker {
-        public abstract void Invoke(Delegate? action, in AnyContext context);
+        public abstract void Invoke(Delegate action, in AnyContext context);
     }
 
     internal sealed class Invoker<TContext> : Invoker {
         public static readonly Invoker<TContext> Instance = new();
-        public override void Invoke(Delegate? action, in AnyContext context) => AnyClosure.As<Action<TContext>>(action).Invoke(context.Get<TContext>());
+        public override void Invoke(Delegate action, in AnyContext context) => AnyClosure.As<Action<TContext>>(action).Invoke(context.Get<TContext>());
         public override bool ContextEquals(in AnyContext left, in AnyContext right) => left.ContextEquals<TContext>(right);
         public override int GetContextHashCode(in AnyContext context) => context.GetContextHashCode<TContext>();
     }
@@ -96,8 +96,8 @@ public readonly struct AnyClosureAction : IEquatable<AnyClosureAction> {
 /// <typeparam name="TArg">The type of the argument.</typeparam>
 /// <remarks>
 /// Two closures are equal when their delegates are equal and their contexts have the
-/// same type and are equal by value. A default value has no delegate; invoking it throws
-/// <see cref="InvalidOperationException"/>. A stored closure keeps its context alive.
+/// same type and are equal by value. Invoking a default value, or one created with a null
+/// delegate, throws <see cref="InvalidOperationException"/>. A stored closure keeps its context alive.
 /// </remarks>
 public readonly struct AnyClosureAction<TArg> : IEquatable<AnyClosureAction<TArg>> {
     readonly Invoker? invoker;
@@ -112,8 +112,8 @@ public readonly struct AnyClosureAction<TArg> : IEquatable<AnyClosureAction<TArg
 
     /// <summary>Calls the delegate with the context and <paramref name="arg"/>.</summary>
     public void Invoke(TArg arg) {
-        if (invoker is null)
-            throw AnyClosure.DefaultInvoked(nameof(AnyClosureAction<TArg>));
+        if (invoker is null || @delegate is null)
+            throw AnyClosure.NoDelegate(nameof(AnyClosureAction<TArg>));
         invoker.Invoke(@delegate, context, arg);
     }
 
@@ -127,12 +127,12 @@ public readonly struct AnyClosureAction<TArg> : IEquatable<AnyClosureAction<TArg
     public static bool operator !=(AnyClosureAction<TArg> left, AnyClosureAction<TArg> right) => !left.Equals(right);
 
     internal abstract class Invoker : AnyInvoker {
-        public abstract void Invoke(Delegate? action, in AnyContext context, TArg arg);
+        public abstract void Invoke(Delegate action, in AnyContext context, TArg arg);
     }
 
     internal sealed class Invoker<TContext> : Invoker {
         public static readonly Invoker<TContext> Instance = new();
-        public override void Invoke(Delegate? action, in AnyContext context, TArg arg) => AnyClosure.As<Action<TContext, TArg>>(action).Invoke(context.Get<TContext>(), arg);
+        public override void Invoke(Delegate action, in AnyContext context, TArg arg) => AnyClosure.As<Action<TContext, TArg>>(action).Invoke(context.Get<TContext>(), arg);
         public override bool ContextEquals(in AnyContext left, in AnyContext right) => left.ContextEquals<TContext>(right);
         public override int GetContextHashCode(in AnyContext context) => context.GetContextHashCode<TContext>();
     }
@@ -145,8 +145,8 @@ public readonly struct AnyClosureAction<TArg> : IEquatable<AnyClosureAction<TArg
 /// <typeparam name="TResult">The type of the return value.</typeparam>
 /// <remarks>
 /// Two closures are equal when their delegates are equal and their contexts have the
-/// same type and are equal by value. A default value has no delegate; invoking it throws
-/// <see cref="InvalidOperationException"/>. A stored closure keeps its context alive.
+/// same type and are equal by value. Invoking a default value, or one created with a null
+/// delegate, throws <see cref="InvalidOperationException"/>. A stored closure keeps its context alive.
 /// </remarks>
 public readonly struct AnyClosureFunc<TResult> : IEquatable<AnyClosureFunc<TResult>> {
     readonly Invoker? invoker;
@@ -161,8 +161,8 @@ public readonly struct AnyClosureFunc<TResult> : IEquatable<AnyClosureFunc<TResu
 
     /// <summary>Calls the delegate with the context and returns its result.</summary>
     public TResult Invoke() {
-        if (invoker is null)
-            throw AnyClosure.DefaultInvoked(nameof(AnyClosureFunc<TResult>));
+        if (invoker is null || @delegate is null)
+            throw AnyClosure.NoDelegate(nameof(AnyClosureFunc<TResult>));
         return invoker.Invoke(@delegate, context);
     }
 
@@ -176,12 +176,12 @@ public readonly struct AnyClosureFunc<TResult> : IEquatable<AnyClosureFunc<TResu
     public static bool operator !=(AnyClosureFunc<TResult> left, AnyClosureFunc<TResult> right) => !left.Equals(right);
 
     internal abstract class Invoker : AnyInvoker {
-        public abstract TResult Invoke(Delegate? func, in AnyContext context);
+        public abstract TResult Invoke(Delegate func, in AnyContext context);
     }
 
     internal sealed class Invoker<TContext> : Invoker {
         public static readonly Invoker<TContext> Instance = new();
-        public override TResult Invoke(Delegate? func, in AnyContext context) => AnyClosure.As<Func<TContext, TResult>>(func).Invoke(context.Get<TContext>());
+        public override TResult Invoke(Delegate func, in AnyContext context) => AnyClosure.As<Func<TContext, TResult>>(func).Invoke(context.Get<TContext>());
         public override bool ContextEquals(in AnyContext left, in AnyContext right) => left.ContextEquals<TContext>(right);
         public override int GetContextHashCode(in AnyContext context) => context.GetContextHashCode<TContext>();
     }
@@ -195,8 +195,8 @@ public readonly struct AnyClosureFunc<TResult> : IEquatable<AnyClosureFunc<TResu
 /// <typeparam name="TResult">The type of the return value.</typeparam>
 /// <remarks>
 /// Two closures are equal when their delegates are equal and their contexts have the
-/// same type and are equal by value. A default value has no delegate; invoking it throws
-/// <see cref="InvalidOperationException"/>. A stored closure keeps its context alive.
+/// same type and are equal by value. Invoking a default value, or one created with a null
+/// delegate, throws <see cref="InvalidOperationException"/>. A stored closure keeps its context alive.
 /// </remarks>
 public readonly struct AnyClosureFunc<TArg, TResult> : IEquatable<AnyClosureFunc<TArg, TResult>> {
     readonly Invoker? invoker;
@@ -211,8 +211,8 @@ public readonly struct AnyClosureFunc<TArg, TResult> : IEquatable<AnyClosureFunc
 
     /// <summary>Calls the delegate with the context and <paramref name="arg"/>, and returns its result.</summary>
     public TResult Invoke(TArg arg) {
-        if (invoker is null)
-            throw AnyClosure.DefaultInvoked(nameof(AnyClosureFunc<TArg, TResult>));
+        if (invoker is null || @delegate is null)
+            throw AnyClosure.NoDelegate(nameof(AnyClosureFunc<TArg, TResult>));
         return invoker.Invoke(@delegate, context, arg);
     }
 
@@ -226,12 +226,12 @@ public readonly struct AnyClosureFunc<TArg, TResult> : IEquatable<AnyClosureFunc
     public static bool operator !=(AnyClosureFunc<TArg, TResult> left, AnyClosureFunc<TArg, TResult> right) => !left.Equals(right);
 
     internal abstract class Invoker : AnyInvoker {
-        public abstract TResult Invoke(Delegate? func, in AnyContext context, TArg arg);
+        public abstract TResult Invoke(Delegate func, in AnyContext context, TArg arg);
     }
 
     internal sealed class Invoker<TContext> : Invoker {
         public static readonly Invoker<TContext> Instance = new();
-        public override TResult Invoke(Delegate? func, in AnyContext context, TArg arg) => AnyClosure.As<Func<TContext, TArg, TResult>>(func).Invoke(context.Get<TContext>(), arg);
+        public override TResult Invoke(Delegate func, in AnyContext context, TArg arg) => AnyClosure.As<Func<TContext, TArg, TResult>>(func).Invoke(context.Get<TContext>(), arg);
         public override bool ContextEquals(in AnyContext left, in AnyContext right) => left.ContextEquals<TContext>(right);
         public override int GetContextHashCode(in AnyContext context) => context.GetContextHashCode<TContext>();
     }

@@ -1,4 +1,4 @@
-﻿﻿using Closures;
+﻿using Closures;
 
 namespace ClosureSandbox;
 

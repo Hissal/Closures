@@ -1,4 +1,5 @@
-﻿using BenchmarkDotNet.Attributes;
+﻿using System.Runtime.CompilerServices;
+using BenchmarkDotNet.Attributes;
 using BenchmarkDotNet.Configs;
 using ClosureSandbox;
 
@@ -19,7 +20,6 @@ public class TimerBenchmarks {
     readonly ActionTimer actionTimer = new();
     int value = 100;
     int fired;
-    static int s_sum;
 
     [Benchmark(Baseline = true), BenchmarkCategory("this")]
     public int Lambda_This() {
@@ -36,17 +36,19 @@ public class TimerBenchmarks {
     }
 
     [Benchmark(Baseline = true), BenchmarkCategory("int")]
-    public int Lambda_Int() {
+    public void Lambda_Int() {
         var local = value;
-        actionTimer.Schedule(0f, () => s_sum += local);
+        actionTimer.Schedule(0f, () => Use(local));
         actionTimer.Advance(0f);
-        return s_sum;
     }
 
     [Benchmark, BenchmarkCategory("int")]
-    public int AnyClosure_Int() {
-        closureTimer.Schedule(0f, value, static local => s_sum += local);
+    public void AnyClosure_Int() {
+        closureTimer.Schedule(0f, value, static local => Use(local));
         closureTimer.Advance(0f);
-        return s_sum;
     }
+
+    /// <summary>Takes the context, so the callback captures only an <c>int</c>.</summary>
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    static void Use(int value) { }
 }

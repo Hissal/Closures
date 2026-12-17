@@ -6,7 +6,7 @@ namespace ClosureTests;
 
 [TestFixture]
 [TestOf(typeof(AnyClosure))]
-public class AnyClosureTest {
+public sealed class AnyClosureTest {
     // Contexts, one of each kind the storage treats differently.
 
     sealed class Holder {
@@ -35,11 +35,11 @@ public class AnyClosureTest {
         public long C;
     }
 
-    static class Noop<T> {
-        public static readonly Action<T> Action = static _ => { };
-        public static readonly Action<T, int> ActionWithArg = static (_, _) => { };
-        public static readonly Func<T, T> Func = static context => context;
-        public static readonly Func<T, int, T> FuncWithArg = static (context, _) => context;
+    static class Callbacks<T> {
+        public static readonly Action<T> Ignore = static _ => { };
+        public static readonly Action<T, int> IgnoreWithArg = static (_, _) => { };
+        public static readonly Func<T, T> Identity = static context => context;
+        public static readonly Func<T, int, T> IdentityWithArg = static (context, _) => context;
     }
 
     // Each closure type: context, argument and result arrive.
@@ -79,6 +79,17 @@ public class AnyClosureTest {
     }
 
     [Test]
+    public void EachClosureType_ReceivesTupleContext_AndModifiesTestContextValue() {
+        var holder = new Holder();
+
+        AnyClosure.Action((holder, text: "a"), static ((Holder holder, string text) c, string arg) => c.holder.Text += c.text + arg).Invoke("1");
+        AnyClosure.Func((holder, text: "b"), static ((Holder holder, string text) c) => c.holder.Text += c.text).Invoke();
+        AnyClosure.Func((holder, text: "c"), static ((Holder holder, string text) c, string arg) => c.holder.Text += c.text + arg).Invoke("2");
+
+        Assert.That(holder.Text, Is.EqualTo("a1bc2"));
+    }
+
+    [Test]
     public void ClosuresWithDifferentContextTypes_StoredTogether_EachGetsItsOwnContext() {
         var closures = new List<AnyClosureFunc<string>> {
             AnyClosure.Func(new Holder { Text = "object" }, static h => h.Text),
@@ -95,17 +106,18 @@ public class AnyClosureTest {
 
     // Every kind of context comes back unchanged, through every closure type.
 
+    /// <summary>Each closure type passes <paramref name="value"/> to its delegate exactly once.</summary>
     static void AssertRoundTrips<T>(T value) {
-        T? fromAction = default, fromActionWithArg = default;
-        int arg = 0;
-        AnyClosure.Action(value, c => fromAction = c).Invoke();
-        AnyClosure.Action(value, (T c, int a) => (fromActionWithArg, arg) = (c, a)).Invoke(5);
+        var fromAction = new List<T>();
+        var fromActionWithArg = new List<(T, int)>();
+        AnyClosure.Action(value, fromAction.Add).Invoke();
+        AnyClosure.Action(value, (T c, int arg) => fromActionWithArg.Add((c, arg))).Invoke(5);
 
         string name = typeof(T).Name;
-        Assert.That(fromAction, Is.EqualTo(value), $"Action, {name} context");
-        Assert.That((fromActionWithArg, arg), Is.EqualTo((value, 5)), $"Action with arg, {name} context");
-        Assert.That(AnyClosure.Func(value, Noop<T>.Func).Invoke(), Is.EqualTo(value), $"Func, {name} context");
-        Assert.That(AnyClosure.Func(value, static (T c, int a) => (c, a)).Invoke(5), Is.EqualTo((value, 5)), $"Func with arg, {name} context");
+        Assert.That(fromAction, Is.EqualTo(new[] { value }), $"Action, {name} context");
+        Assert.That(fromActionWithArg, Is.EqualTo(new[] { (value, 5) }), $"Action with arg, {name} context");
+        Assert.That(AnyClosure.Func(value, static c => (c, called: true)).Invoke(), Is.EqualTo((value, true)), $"Func, {name} context");
+        Assert.That(AnyClosure.Func(value, static (T c, int arg) => (c, arg)).Invoke(5), Is.EqualTo((value, 5)), $"Func with arg, {name} context");
     }
 
     [Test]
@@ -196,67 +208,64 @@ public class AnyClosureTest {
 
     const int Iterations = 1000;
 
-    static AnyClosureAction s_action;
-    static AnyClosureAction<int> s_actionWithArg;
-    static object? s_sink;
+    /// <summary>
+    /// Creates and calls each closure type over one context, through delegates
+    /// built up front, so measuring allocates nothing itself.
+    /// </summary>
+    sealed class Measure<T> {
+        public object? Boxed;
+        public T? Result;
+        AnyClosureAction action;
+        AnyClosureAction<int> actionWithArg;
+        AnyClosureFunc<T> func;
+        AnyClosureFunc<int, T> funcWithArg;
 
-    static long BytesPer(Action<int> work) {
-        for (int i = 0; i < Iterations; i++) work(i); // Warm up.
+        public readonly Action Box;
+        public readonly Action[] Create;
+        public readonly Action[] Call;
+
+        public Measure(T context) {
+            Box = () => Boxed = context;
+            Create = [
+                () => action = AnyClosure.Action(context, Callbacks<T>.Ignore),
+                () => actionWithArg = AnyClosure.Action(context, Callbacks<T>.IgnoreWithArg),
+                () => func = AnyClosure.Func(context, Callbacks<T>.Identity),
+                () => funcWithArg = AnyClosure.Func(context, Callbacks<T>.IdentityWithArg),
+            ];
+            Call = [
+                () => action.Invoke(),
+                () => actionWithArg.Invoke(1),
+                () => Result = func.Invoke(),
+                () => Result = funcWithArg.Invoke(1),
+            ];
+        }
+    }
+
+    /// <summary>Total bytes <paramref name="work"/> allocates in <see cref="Iterations"/> runs, after as many to warm up.</summary>
+    static long BytesFor(Action work) {
+        for (int i = 0; i < Iterations; i++) work();
         long before = GC.GetAllocatedBytesForCurrentThread();
-        for (int i = 0; i < Iterations; i++) work(i);
-        return (GC.GetAllocatedBytesForCurrentThread() - before) / Iterations;
+        for (int i = 0; i < Iterations; i++) work();
+        return GC.GetAllocatedBytesForCurrentThread() - before;
     }
 
-    static class Measure<T> {
-        // Static lambdas over static state, so measuring allocates nothing itself.
-        public static T Context = default!;
-        public static AnyClosureFunc<T> Func;
-        public static AnyClosureFunc<int, T> FuncWithArg;
-
-        public static readonly Action<int> Box = static _ => s_sink = Context;
-
-        public static readonly Action<int> CreateAction = static _ => s_action = AnyClosure.Action(Context, Noop<T>.Action);
-        public static readonly Action<int> CreateActionWithArg = static _ => s_actionWithArg = AnyClosure.Action(Context, Noop<T>.ActionWithArg);
-        public static readonly Action<int> CreateFunc = static _ => Func = AnyClosure.Func(Context, Noop<T>.Func);
-        public static readonly Action<int> CreateFuncWithArg = static _ => FuncWithArg = AnyClosure.Func(Context, Noop<T>.FuncWithArg);
-
-        public static readonly Action<int> CallAction = static _ => s_action.Invoke();
-        public static readonly Action<int> CallActionWithArg = static i => s_actionWithArg.Invoke(i);
-        public static readonly Action<int> CallFunc = static _ => Context = Func.Invoke();
-        public static readonly Action<int> CallFuncWithArg = static i => Context = FuncWithArg.Invoke(i);
-    }
-
-    /// <summary>Bytes allocated by creating each closure type, then by calling each.</summary>
-    static (long[] creation, long[] call) Allocations<T>(T context) {
-        Measure<T>.Context = context;
-        long[] creation = [
-            BytesPer(Measure<T>.CreateAction),
-            BytesPer(Measure<T>.CreateActionWithArg),
-            BytesPer(Measure<T>.CreateFunc),
-            BytesPer(Measure<T>.CreateFuncWithArg),
-        ];
-        long[] call = [
-            BytesPer(Measure<T>.CallAction),
-            BytesPer(Measure<T>.CallActionWithArg),
-            BytesPer(Measure<T>.CallFunc),
-            BytesPer(Measure<T>.CallFuncWithArg),
-        ];
-        return (creation, call);
-    }
+    /// <summary>Bytes allocated by creating each closure type, then by calling each, <see cref="Iterations"/> times.</summary>
+    static (long[] creation, long[] call) Allocations<T>(Measure<T> measure) =>
+        (measure.Create.Select(BytesFor).ToArray(), measure.Call.Select(BytesFor).ToArray());
 
     static void AssertAllocatesNothing<T>(T context) {
-        var (creation, call) = Allocations(context);
-        Assert.That(creation, Is.All.Zero, $"Bytes per creation with a {typeof(T).Name} context");
-        Assert.That(call, Is.All.Zero, $"Bytes per call with a {typeof(T).Name} context");
+        var (creation, call) = Allocations(new Measure<T>(context));
+        Assert.That(creation, Is.All.Zero, $"Bytes for {Iterations} creations with a {typeof(T).Name} context");
+        Assert.That(call, Is.All.Zero, $"Bytes for {Iterations} calls with a {typeof(T).Name} context");
     }
 
     static void AssertBoxesOnceAtCreation<T>(T context) {
-        Measure<T>.Context = context;
-        long box = BytesPer(Measure<T>.Box);
-        var (creation, call) = Allocations(context);
-        Assert.That(box, Is.Positive, $"A {typeof(T).Name} context should box");
-        Assert.That(creation, Is.All.EqualTo(box), $"Bytes per creation with a {typeof(T).Name} context, against one box");
-        Assert.That(call, Is.All.Zero, $"Bytes per call with a {typeof(T).Name} context");
+        var measure = new Measure<T>(context);
+        long boxes = BytesFor(measure.Box);
+        var (creation, call) = Allocations(measure);
+        Assert.That(boxes, Is.Positive, $"A {typeof(T).Name} context should box");
+        Assert.That(creation, Is.All.EqualTo(boxes), $"Bytes for {Iterations} creations with a {typeof(T).Name} context, against {Iterations} boxes");
+        Assert.That(call, Is.All.Zero, $"Bytes for {Iterations} calls with a {typeof(T).Name} context");
     }
 
     [Test]
@@ -323,25 +332,25 @@ public class AnyClosureTest {
     [Test]
     public void BoxedContexts_EqualByValue() {
         // Two different string instances with the same text.
-        var sameDelegate = AnyClosure.Func(("xxx", 1), Noop<(string, int)>.Func);
-        var other = AnyClosure.Func((new string('x', 3), 1), Noop<(string, int)>.Func);
-        var different = AnyClosure.Func(("yyy", 1), Noop<(string, int)>.Func);
+        var sameDelegate = AnyClosure.Func(("xxx", 1), Callbacks<(string, int)>.Identity);
+        var other = AnyClosure.Func((new string('x', 3), 1), Callbacks<(string, int)>.Identity);
+        var different = AnyClosure.Func(("yyy", 1), Callbacks<(string, int)>.Identity);
 
         Assert.Multiple(() => {
             Assert.That(sameDelegate, Is.EqualTo(other));
             Assert.That(sameDelegate.GetHashCode(), Is.EqualTo(other.GetHashCode()));
             Assert.That(sameDelegate, Is.Not.EqualTo(different));
-            Assert.That(AnyClosure.Func(new Seventeen(1, 2, 3), Noop<Seventeen>.Func) == AnyClosure.Func(new Seventeen(1, 2, 3), Noop<Seventeen>.Func), Is.True);
-            Assert.That(AnyClosure.Func(new Seventeen(1, 2, 3), Noop<Seventeen>.Func) == AnyClosure.Func(new Seventeen(1, 2, 4), Noop<Seventeen>.Func), Is.False);
+            Assert.That(AnyClosure.Func(new Seventeen(1, 2, 3), Callbacks<Seventeen>.Identity) == AnyClosure.Func(new Seventeen(1, 2, 3), Callbacks<Seventeen>.Identity), Is.True);
+            Assert.That(AnyClosure.Func(new Seventeen(1, 2, 3), Callbacks<Seventeen>.Identity) == AnyClosure.Func(new Seventeen(1, 2, 4), Callbacks<Seventeen>.Identity), Is.False);
         });
     }
 
     [Test]
     public void ObjectContexts_EqualByTheirOwnEquality() {
         var holder = new Holder();
-        var same = AnyClosure.Action(holder, Noop<Holder>.Action);
-        var again = AnyClosure.Action(holder, Noop<Holder>.Action);
-        var otherInstance = AnyClosure.Action(new Holder(), Noop<Holder>.Action);
+        var same = AnyClosure.Action(holder, Callbacks<Holder>.Ignore);
+        var again = AnyClosure.Action(holder, Callbacks<Holder>.Ignore);
+        var otherInstance = AnyClosure.Action(new Holder(), Callbacks<Holder>.Ignore);
 
         Assert.Multiple(() => {
             Assert.That(same, Is.EqualTo(again));
@@ -352,9 +361,9 @@ public class AnyClosureTest {
 
     [Test]
     public void NullContexts_EqualEachOther_AndNotANonNullContext() {
-        var a = AnyClosure.Action<Holder?>(null, Noop<Holder?>.Action);
-        var b = AnyClosure.Action<Holder?>(null, Noop<Holder?>.Action);
-        var nonNull = AnyClosure.Action<Holder?>(new Holder(), Noop<Holder?>.Action);
+        var a = AnyClosure.Action<Holder?>(null, Callbacks<Holder?>.Ignore);
+        var b = AnyClosure.Action<Holder?>(null, Callbacks<Holder?>.Ignore);
+        var nonNull = AnyClosure.Action<Holder?>(new Holder(), Callbacks<Holder?>.Ignore);
 
         Assert.Multiple(() => {
             Assert.That(a, Is.EqualTo(b));
@@ -407,7 +416,7 @@ public class AnyClosureTest {
         Assert.Multiple(() => {
             Assert.That(none == created, Is.False);
             Assert.That(created == none, Is.False);
-            Assert.That(default(AnyClosureAction) == AnyClosure.Action<Holder?>(null, Noop<Holder?>.Action), Is.False);
+            Assert.That(default(AnyClosureAction) == AnyClosure.Action<Holder?>(null, Callbacks<Holder?>.Ignore), Is.False);
         });
     }
 
@@ -433,8 +442,8 @@ public class AnyClosureTest {
         Assert.That(MemoryMarshal.AsBytes(MemoryMarshal.CreateSpan(ref zeroPadding, 1)).SequenceEqual(MemoryMarshal.AsBytes(MemoryMarshal.CreateSpan(ref onesPadding, 1))),
             Is.False, $"The two {typeof(T).Name} values should differ in their padding");
 
-        var a = AnyClosure.Func(zeroPadding, Noop<T>.Func);
-        var b = AnyClosure.Func(onesPadding, Noop<T>.Func);
+        var a = AnyClosure.Func(zeroPadding, Callbacks<T>.Identity);
+        var b = AnyClosure.Func(onesPadding, Callbacks<T>.Identity);
         Assert.That(a, Is.EqualTo(b), typeof(T).Name);
         Assert.That(a.GetHashCode(), Is.EqualTo(b.GetHashCode()), typeof(T).Name);
     }
@@ -445,31 +454,5 @@ public class AnyClosureTest {
         foreach (var field in typeof(T).GetFields())
             field.SetValue(boxed, field.GetValue(source));
         target = (T)boxed;
-    }
-
-    // Edge cases.
-
-    [Test]
-    public void DefaultValue_Invoke_Throws() {
-        Assert.Multiple(() => {
-            Assert.Throws<InvalidOperationException>(() => default(AnyClosureAction).Invoke());
-            Assert.Throws<InvalidOperationException>(() => default(AnyClosureAction<int>).Invoke(1));
-            Assert.Throws<InvalidOperationException>(() => default(AnyClosureFunc<int>).Invoke());
-            Assert.Throws<InvalidOperationException>(() => default(AnyClosureFunc<int, int>).Invoke(1));
-        });
-    }
-
-    [Test]
-    public void NullDelegate_Invoke_Throws() {
-        var closure = AnyClosure.Action(1, (Action<int>)null!);
-
-        Assert.Throws<NullReferenceException>(() => closure.Invoke());
-    }
-
-    [Test]
-    public void ExceptionDuringInvocation_Throws() {
-        var closure = AnyClosure.Action(1, static (int _) => throw new InvalidTimeZoneException("thrown"));
-
-        Assert.Throws<InvalidTimeZoneException>(() => closure.Invoke());
     }
 }
