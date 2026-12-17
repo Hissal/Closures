@@ -1,5 +1,22 @@
 # Changelog
 
+## [1.2.1](https://github.com/Hissal/Closures/compare/1.2.0...1.2.1) (2026-12-17)
+
+
+### Bug Fixes
+
+* keep the ref argument change in AnonymousClosureFunc.TryInvoke ([daf4113](https://github.com/Hissal/Closures/commit/daf4113240ef7bfd1ca2b3f37b0d032f0eab006e))
+* make InvokableAs require a matching return type ([daf4113](https://github.com/Hissal/Closures/commit/daf4113240ef7bfd1ca2b3f37b0d032f0eab006e))
+* make Is accept a derived context type, as the conversion does ([daf4113](https://github.com/Hissal/Closures/commit/daf4113240ef7bfd1ca2b3f37b0d032f0eab006e))
+* make Is accept a variant delegate, as the conversion does ([daf4113](https://github.com/Hissal/Closures/commit/daf4113240ef7bfd1ca2b3f37b0d032f0eab006e))
+* make TryInvoke fail, not throw, for a non-generic delegate type ([daf4113](https://github.com/Hissal/Closures/commit/daf4113240ef7bfd1ca2b3f37b0d032f0eab006e))
+* make TryInvoke fail, not throw, when the delegate takes no argument ([daf4113](https://github.com/Hissal/Closures/commit/daf4113240ef7bfd1ca2b3f37b0d032f0eab006e))
+
+
+### Documentation
+
+* fix the README TryInvoke example that did not compile ([daf4113](https://github.com/Hissal/Closures/commit/daf4113240ef7bfd1ca2b3f37b0d032f0eab006e))
+
 ## [1.2.0](https://github.com/Hissal/Closures/compare/1.1.0...1.2.0) (2026-12-15)
 
 
