@@ -68,9 +68,7 @@ public static class AnonymousInvokers {
         // delegate type, context and argument types
         var genericArguments = AnonymousClosureUtil.GetGenericArguments(delegateType);
             
-        var contextType = genericArguments[0] ??
-                          throw new InvalidOperationException(
-                              $"Delegate type '{delegateType.Name}' does not have a context type.");
+        var contextType = GetGenericArgument(genericArguments, 0, delegateType, "a context type");
 
         // Parameters (AnonymousClosure, ref AnonymousValue)
         var delegateParam = Expression.Parameter(typeof(Delegate), "delegate");
@@ -182,12 +180,8 @@ public static class AnonymousInvokers {
         // delegate context and argument types
         var genericArguments = AnonymousClosureUtil.GetGenericArguments(delegateType);
         
-        var contextType = genericArguments[0] ??
-                          throw new InvalidOperationException(
-                              $"Delegate type '{delegateType.Name}' does not have a context type.");
-        var argType = genericArguments[1] ??
-                      throw new InvalidOperationException(
-                          $"Delegate type '{delegateType.Name}' does not have an argument type.");
+        var contextType = GetGenericArgument(genericArguments, 0, delegateType, "a context type");
+        var argType = GetGenericArgument(genericArguments, 1, delegateType, "an argument type");
         
         // Validate types
         if (argType != typeof(TArg)) {
@@ -308,12 +302,8 @@ public static class AnonymousInvokers {
         // delegate context and return types
         var genericArguments = AnonymousClosureUtil.GetGenericArguments(delegateType);
         
-        var contextType = genericArguments[0] ??
-                          throw new InvalidOperationException(
-                              $"Delegate type '{delegateType.Name}' does not have a context type.");
-        var returnType = genericArguments[1] ??
-                         throw new InvalidOperationException(
-                             $"Delegate type '{delegateType.Name}' does not have a return type.");
+        var contextType = GetGenericArgument(genericArguments, 0, delegateType, "a context type");
+        var returnType = GetGenericArgument(genericArguments, 1, delegateType, "a return type");
         
         // Validate types
         if (returnType != typeof(TReturn)) {
@@ -437,16 +427,10 @@ public static class AnonymousInvokers {
     static FuncInvoker<TArg, TReturn> CreateFuncInvoker<TArg, TReturn>(Type delegateType) {
         // delegate context and argument types
         var genericArguments = AnonymousClosureUtil.GetGenericArguments(delegateType);
-        var contextType = genericArguments[0] ??
-                          throw new InvalidOperationException(
-                              $"Delegate type '{delegateType.Name}' does not have a context type.");
-        var argType = genericArguments[1] ??
-                      throw new InvalidOperationException(
-                          $"Delegate type '{delegateType.Name}' does not have an argument type.");
+        var contextType = GetGenericArgument(genericArguments, 0, delegateType, "a context type");
+        var argType = GetGenericArgument(genericArguments, 1, delegateType, "an argument type");
         
-        var returnType = genericArguments[2] ??
-                         throw new InvalidOperationException(
-                             $"Delegate type '{delegateType.Name}' does not have a return type.");
+        var returnType = GetGenericArgument(genericArguments, 2, delegateType, "a return type");
         
         // Validate types
         if (argType != typeof(TArg)) {
@@ -549,5 +533,11 @@ public static class AnonymousInvokers {
             
             return lambda.Compile();
         }
+    }
+
+    static Type GetGenericArgument(Type[] genericArguments, int index, Type delegateType, string description) {
+        return index < genericArguments.Length
+            ? genericArguments[index]
+            : throw new InvalidOperationException($"Delegate type '{delegateType.Name}' does not have {description}.");
     }
 }

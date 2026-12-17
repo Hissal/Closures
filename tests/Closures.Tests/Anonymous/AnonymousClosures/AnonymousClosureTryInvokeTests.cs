@@ -12,6 +12,8 @@ namespace ClosureTests.Anonymous.AnonymousClosures;
 /// </summary>
 [TestFixture]
 public class AnonymousClosureTryInvokeTests {
+    delegate void NonGenericAction(int context);
+
     static ArgumentException UserError() => new("thrown by the delegate");
 
     static IEnumerable<TestCaseData> ThrowingDelegateCases() {
@@ -96,6 +98,45 @@ public class AnonymousClosureTryInvokeTests {
             Assert.That(result.IsSuccess, Is.False);
             Assert.That(result.Exception, Is.TypeOf<InvalidCastException>());
             Assert.That(ran, Is.False);
+        });
+    }
+
+    [Test]
+    public void TryInvoke_WithArg_ReturnsFailure_WhenActionTakesNoArg() {
+        Action<int> action = _ => { };
+        var closure = AnonymousClosure.Create(AnonymousValue.From(1), action);
+
+        var result = closure.TryInvoke(5);
+
+        Assert.Multiple(() => {
+            Assert.That(result.IsSuccess, Is.False);
+            Assert.That(result.Exception, Is.TypeOf<InvalidOperationException>());
+        });
+    }
+
+    [Test]
+    public void TryInvoke_WithArg_ReturnsFailure_WhenFuncTakesNoArg() {
+        Func<int, int> func = ctx => ctx;
+        var closure = AnonymousClosure.Create(AnonymousValue.From(1), func);
+
+        var result = closure.TryInvoke<int, int>(5);
+
+        Assert.Multiple(() => {
+            Assert.That(result.IsSuccess, Is.False);
+            Assert.That(result.Exception, Is.TypeOf<InvalidOperationException>());
+        });
+    }
+
+    [Test]
+    public void TryInvoke_ReturnsFailure_WhenDelegateTypeIsNotGeneric() {
+        NonGenericAction action = _ => { };
+        var closure = AnonymousClosure.Create(AnonymousValue.From(1), action);
+
+        var result = closure.TryInvoke();
+
+        Assert.Multiple(() => {
+            Assert.That(result.IsSuccess, Is.False);
+            Assert.That(result.Exception, Is.TypeOf<InvalidOperationException>());
         });
     }
 }

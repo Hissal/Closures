@@ -70,6 +70,37 @@ public class AnonymousClosureUtilTest {
         Assert.That(AnonymousClosureUtil.CanConvert<DummyAnonymousClosure, DummyClosure>(anon), Is.False);
     }
 
+    class BaseContext { }
+    sealed class DerivedContext : BaseContext { }
+
+    [Test]
+    public void CanConvert_ReturnsTrue_WhenContextDerivesFromClosureContextType() {
+        var closure = Closure.Action<BaseContext>(new DerivedContext(), _ => { }).AsAnonymous();
+
+        Assert.That(closure.Is<ClosureAction<BaseContext>>(), Is.True);
+    }
+
+    [Test]
+    public void CanConvert_ReturnsFalse_WhenPrimitiveContextIsReadAsObject() {
+        var anon = new DummyAnonymousClosure {
+            Context = AnonymousValue.From(42),
+            Delegate = new Action<object>(_ => { })
+        };
+
+        Assert.That(AnonymousClosureUtil.CanConvert<DummyAnonymousClosure, ClosureAction<object>>(anon), Is.False);
+    }
+
+    [Test]
+    public void CanConvert_ReturnsTrue_WhenDelegateIsContravariantToClosureDelegateType() {
+        Action<object> action = _ => { };
+        var closure = AnonymousClosure.Create(AnonymousValue.From("context"), action);
+
+        Assert.Multiple(() => {
+            Assert.That(closure.Is<ClosureAction<string>>(), Is.True);
+            Assert.That(closure.AsClosureAction<string>().Delegate, Is.SameAs(action));
+        });
+    }
+
     [Test]
     public void InvokableAs_ReturnsFalseForMismatchedTypes() {
         var action = new Action<int, int>((int ctx, int arg) => { });
@@ -85,6 +116,7 @@ public class AnonymousClosureUtilTest {
             
             Assert.That(AnonymousClosureUtil.InvokableAs<Func<int, int>>(func), Is.False);
             Assert.That(AnonymousClosureUtil.InvokableAs<Action<int, int>>(func), Is.False);
+            Assert.That(AnonymousClosureUtil.InvokableAs<Func<string>>(func), Is.False);
             
             Assert.That(AnonymousClosureUtil.InvokableAs<Action<int>>(refActionWithArg), Is.False);
             Assert.That(AnonymousClosureUtil.InvokableAs<RefFunc<int, int>>(refActionWithArg), Is.False);

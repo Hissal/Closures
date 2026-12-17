@@ -155,20 +155,27 @@ public struct AnonymousValue : IEquatable<AnonymousValue> {
     /// <exception cref="InvalidCastException">The stored value is not of type <paramref name="type"/>.</exception>
     /// <exception cref="NullReferenceException">The stored value is a null reference.</exception>
     internal void EnsureReadableAs(Type type) {
+        if (!IsReadableAs(type))
+            throw new InvalidCastException($"Cannot cast AnonymousValue to {type.Name}.");
+    }
+
+    /// <summary>
+    /// Determines whether <see cref="As{T}"/> can read the value as the specified type.
+    /// </summary>
+    /// <param name="type">The type to read the value as.</param>
+    /// <returns>True if the value can be read as <paramref name="type"/>; otherwise, false.</returns>
+    /// <exception cref="NullReferenceException">The value is a null reference and <paramref name="type"/> is not <see cref="AnonymousValue"/>.</exception>
+    internal bool IsReadableAs(Type type) {
         if (type == typeof(AnonymousValue))
-            return;
+            return true;
 
         if (ValueType == ValueType.Reference) {
             if (unknownValue is null)
                 throw new NullReferenceException("AnonymousValue is null.");
-            if (type.IsInstanceOfType(unknownValue))
-                return;
-        }
-        else if (GetUnderlyingType() == type) {
-            return;
+            return type.IsInstanceOfType(unknownValue);
         }
 
-        throw new InvalidCastException($"Cannot cast AnonymousValue to {type.Name}.");
+        return GetUnderlyingType() == type;
     }
 
     /// <summary>
