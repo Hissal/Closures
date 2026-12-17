@@ -16,7 +16,8 @@ namespace ClosureBenchmarks;
 /// There is no baseline. With dynamic PGO the JIT inlines a delegate whose
 /// target it has seen, so a lambda and a closure both come out well under
 /// a nanosecond and a ratio between them means nothing. The anonymous
-/// closures are the ones worth reading here.
+/// closures and AnyClosure, which call through an invoker, are the ones
+/// worth reading here.
 /// </para>
 /// </remarks>
 [MemoryDiagnoser]
@@ -28,6 +29,9 @@ public class InvocationBenchmarks {
     AnonymousClosureFunc<int> anonymousClosureFunc;
     AnonymousClosureFunc<int> anonymousMutatingClosureFunc;
     AnonymousClosureFunc<int> anonymousMutatingClosureFuncStructContext;
+    AnyClosureFunc<int> anyClosureFunc;
+    AnyClosureFunc<int> anyClosureFuncStructContext;
+    AnyClosureFunc<int> anyClosureFuncBoxedContext;
 
     [GlobalSetup]
     public void Setup() {
@@ -43,6 +47,9 @@ public class InvocationBenchmarks {
                 context = context with { X = context.X + 1 };
                 return context.X;
             });
+        anyClosureFunc = AnyClosure.Func(100, static context => context + 1);
+        anyClosureFuncStructContext = AnyClosure.Func(new Point(100, 0), static context => context.X + 1);
+        anyClosureFuncBoxedContext = AnyClosure.Func((name: "boxed", value: 100), static context => context.value + 1);
     }
 
     [Benchmark]
@@ -65,4 +72,14 @@ public class InvocationBenchmarks {
 
     [Benchmark]
     public int AnonymousClosureFunc_Mutating_StructContext() => anonymousMutatingClosureFuncStructContext.Invoke();
+
+    [Benchmark]
+    public int AnyClosureFunc() => anyClosureFunc.Invoke();
+
+    [Benchmark]
+    public int AnyClosureFunc_StructContext() => anyClosureFuncStructContext.Invoke();
+
+    /// <summary>A context with a reference, which AnyClosure boxes when it is created.</summary>
+    [Benchmark]
+    public int AnyClosureFunc_BoxedContext() => anyClosureFuncBoxedContext.Invoke();
 }

@@ -54,6 +54,9 @@ public class CallbackBenchmarks {
     public int AnonymousClosureFunc() =>
         Call(AnonymousClosure.Func(value, static (int context) => context + 1));
 
+    [Benchmark]
+    public int AnyClosureFunc() => Call(AnyClosure.Func(value, static context => context + 1));
+
     /// <summary>An instance method, as the generator cannot add an overload to a static one.</summary>
     internal sealed class Receiver {
         [MethodImpl(MethodImplOptions.NoInlining)]
@@ -71,4 +74,7 @@ public class CallbackBenchmarks {
 
     [MethodImpl(MethodImplOptions.NoInlining)]
     static int Call(AnonymousClosureFunc<int> closure) => closure.Invoke();
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    static int Call(AnyClosureFunc<int> closure) => closure.Invoke();
 }
