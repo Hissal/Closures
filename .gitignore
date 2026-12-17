@@ -480,3 +480,7 @@ $RECYCLE.BIN/
 # JetBrains Rider (kept from the previous .gitignore)
 riderModule.iml
 /_ReSharper.Caches/
+
+# Agent skills, restored from skills-lock.json (see AGENTS.md)
+/.agents/skills/
+/.claude/skills/
