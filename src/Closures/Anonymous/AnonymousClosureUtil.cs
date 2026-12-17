@@ -65,13 +65,11 @@ public static class AnonymousClosureUtil {
     /// <param name="closure">The anonymous closure instance.</param>
     /// <returns>True if the conversion is possible; otherwise, false.</returns>
     public static bool CanConvert<TFrom, TTo>(TFrom closure) where TTo : IClosure where TFrom : IAnonymousClosure {
-        var anonymousContextType = closure.Context.GetUnderlyingType();
-        var anonymousDelegateType = closure.Delegate.GetType();
         var conversionInterfaceType = GetInterfaceType<TTo>();
         var genericArguments = GetInterfaceGenericArguments(conversionInterfaceType);
         
-        return (genericArguments[0] == anonymousContextType || genericArguments[0] == typeof(AnonymousValue))
-               && genericArguments[1] == anonymousDelegateType;
+        return closure.Context.IsReadableAs(genericArguments[0])
+               && genericArguments[1].IsInstanceOfType(closure.Delegate);
     }
     
     /// <summary>
@@ -79,9 +77,9 @@ public static class AnonymousClosureUtil {
     /// </summary>
     /// <param name="delegate">The delegate to invoke including context</param>
     /// <typeparam name="TDelegate">The delegate type excluding context</typeparam>
-    /// <returns>True if the type arguments excluding the first one of the given delegate (TContext) match; Otherwise false</returns>
+    /// <returns>True if the return type and the parameter types after the first one (TContext) of the given delegate match; Otherwise false</returns>
     public static bool InvokableAs<TDelegate>(Delegate @delegate) where TDelegate : Delegate {
-        if (IsAction(@delegate) != IsAction<TDelegate>())
+        if (GetInvokeMethod(@delegate.GetType()).ReturnType != GetInvokeMethod<TDelegate>().ReturnType)
             return false;
         
         var parameters = GetParameters(@delegate);

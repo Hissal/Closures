@@ -217,7 +217,7 @@ public record struct AnonymousClosureFunc<TArg, TReturn> : IClosureRefFunc<Anony
             AnonymousInvokers.GetFuncInvoker<TArg, TReturn>(Delegate);
             AnonymousClosureUtil.EnsureContextFits(Delegate, anonymousContext);
             delegateRunning = true;
-            returnValue = Invoke(arg);
+            returnValue = Invoke(ref arg);
             return true;
         }
         catch (Exception e) when (AnonymousClosureUtil.ShouldHandle(e, exceptionHandlingPolicy, delegateRunning)) {

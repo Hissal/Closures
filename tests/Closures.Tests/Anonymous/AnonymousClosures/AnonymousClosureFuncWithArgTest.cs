@@ -205,6 +205,25 @@ public class AnonymousClosureFuncWithArgTest {
     }
 
     [Test]
+    public void AnonymousClosureFuncWithArg_TryInvokeBool_RefArg_ModifiesRefArgValue() {
+        int context = 5;
+        int arg = 3;
+
+        var anon = AnonymousClosure.Func<int, int>(AnonymousValue.From(context), (int ctx, ref int val) => {
+            val += ctx;
+            return val * 2;
+        });
+
+        bool success = anon.TryInvoke(ref arg, out int result);
+
+        Assert.Multiple(() => {
+            Assert.That(success, Is.True);
+            Assert.That(arg, Is.EqualTo(8));
+            Assert.That(result, Is.EqualTo(16));
+        });
+    }
+
+    [Test]
     public void AnonymousClosureFuncWithArg_TryInvokeBool_ReturnsFalseAndDefault_OnContextTypeMismatch() {
         string context = "not an int";
         int arg = 2;
