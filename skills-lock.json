@@ -1,0 +1,13 @@
+{
+  "skills": {
+    "csharp-guide": {
+      "commit": "b5494b9cb875dd5e752d97424f747d396a30062f",
+      "computedHash": "8dff297a1af3a6fa7913fd026e3786048980bedf5be85e8d7e5fc8c1a0fbb7f3",
+      "ref": "b5494b9cb875dd5e752d97424f747d396a30062f",
+      "skillPath": "skills/packs/csharp/csharp-guide/SKILL.md",
+      "source": "Hissal/hskills",
+      "sourceType": "github"
+    }
+  },
+  "version": 2
+}
