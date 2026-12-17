@@ -261,13 +261,25 @@ The sandbox timer (`TimerBenchmarks`), scheduling one callback and firing it:
 
 | Context | Storing a capturing lambda | Storing an `AnyClosureAction` |
 |---|---:|---:|
-| `this` | TIMER_THIS_LAMBDA | TIMER_THIS_ANY |
-| `int` | TIMER_INT_LAMBDA | TIMER_INT_ANY |
+| `this` | 44.8 ns, 64 B | 35.6 ns, 0 B |
+| `int` | 63.8 ns, 88 B | 34.8 ns, 0 B |
 
 Building a callback and handing it to a method (`CallbackBenchmarks`), and
 calling one that already exists (`InvocationBenchmarks`):
 
-INVOCATION_TABLE
+| Method               | Build and pass | Call existing | Allocated |
+|----------------------|---------------:|--------------:|----------:|
+| CapturingLambda      |        37.8 ns |        0.0 ns |      88 B |
+| ClosureFunc          |         1.6 ns |        0.1 ns |         - |
+| AnyClosureFunc       |        13.5 ns |        1.4 ns |         - |
+| AnonymousClosureFunc |        57.3 ns |       12.7 ns |         - |
+
+Calling a stored `AnyClosureFunc` took 1.4 ns with an `int` context, 2.1 ns
+with a 16-byte struct and 2.3 ns with a boxed context. A stored lambda or
+typed closure costs almost nothing to call here, because the JIT inlines a
+delegate whose target it has seen; `AnyClosure` calls through its invoker
+instead. Measured with BenchmarkDotNet 0.15.8 on .NET 10.0.16, Linux x64,
+4 vCPU virtual machine; the timer rows are the mean of five launches.
 
 ### Anonymous closures
 
