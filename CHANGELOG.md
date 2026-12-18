@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.3.0](https://github.com/Hissal/Closures/compare/1.2.1...1.3.0) (2026-12-18)
+
+
+### Features
+
+* add AnyClosure, a closure that hides its context type ([#43](https://github.com/Hissal/Closures/issues/43)) ([d3f06a2](https://github.com/Hissal/Closures/commit/d3f06a27bd08e58b472067dee57e3226009d1198))
+
 ## [1.2.1](https://github.com/Hissal/Closures/compare/1.2.0...1.2.1) (2026-12-17)
 
 
