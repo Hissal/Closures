@@ -8,6 +8,11 @@
       <PackageReference Include="BenchmarkDotNet" />
     </ItemGroup>
 
+    <!-- The ship gate for AnyClosure measures the sandbox's timer, which stays there. -->
+    <ItemGroup>
+      <Compile Include="..\Closures.Sandbox\Timers.cs" Link="Timers.cs" />
+    </ItemGroup>
+
     <ItemGroup>
       <ProjectReference Include="..\..\src\Closures\Closures.csproj" />
       <ProjectReference Include="..\..\src\Closures.Generators\Closures.Generators.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />

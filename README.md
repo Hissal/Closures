@@ -71,6 +71,7 @@ dotnet run -c Release --project sandbox/Closures.Benchmarks -- --filter '*'
 - [Basic Closures](#basic-closures)
 - [Mutating Closures](#mutating-closures)
 - [Ref Closures](#ref-closures)
+- [AnyClosure](#anyclosure)
 - [Anonymous Closures](#anonymous-closures)
 - [Custom Closure](#custom-closure)
 - [Converting to Delegates](#converting-to-delegates)
@@ -200,6 +201,85 @@ Console.WriteLine(refFuncContext); // Output: 20
 Console.WriteLine(refClosureFunc.Invoke()); // Output: 80
 Console.WriteLine(refFuncContext); // Output: 40
 ```
+
+### AnyClosure
+
+`AnyClosure` stores closures whose context types differ in one list, with
+the signature still typed. Use it inside an API that keeps callbacks for
+later, such as a timer, a tween runner or an event queue. Callers still see an
+ordinary stateful overload:
+
+```csharp
+readonly List<(float due, AnyClosureAction callback)> entries = new();
+
+public void Schedule<TState>(float due, TState state, Action<TState> callback) =>
+    entries.Add((due, AnyClosure.Action(state, callback)));
+```
+
+| Factory | Returns |
+|---|---|
+| `AnyClosure.Action(context, action)` | `AnyClosureAction`, `AnyClosureAction<TArg>` |
+| `AnyClosure.Func(context, func)` | `AnyClosureFunc<TResult>`, `AnyClosureFunc<TArg, TResult>` |
+
+The delegate takes the context as its first parameter. Calls use no
+reflection or generated code, so they work under NativeAOT and Unity's IL2CPP.
+(The .NET Standard 2.0 build reads a context type's fields once, the first time
+it is used, to decide how to store it.)
+
+Whether creating one allocates depends on the context:
+
+| Context | Allocates |
+|---|---|
+| An object, such as `this`, or null | Nothing |
+| A primitive, enum or struct of up to 16 bytes without references | Nothing |
+| A larger struct, or one containing references, such as `(this, item)` | One box when created |
+
+Invoking never allocates. Apart from the table, the first closure for each
+context type creates that type's invoker, once. The box in the last row cannot
+be avoided: the closure has room for one reference and 16 bytes, and the GC
+must see every reference, so a struct holding one cannot go in the bytes.
+
+**A stored closure keeps its context alive.** When a queue removes an entry,
+it must clear it, for example by removing it from the list or overwriting it
+with `default`, or the context stays in memory until the slot is reused.
+
+**When something else is better:**
+
+- **A typed closure** (`Closure.Action`, `Closure.Func`) when the code that
+  stores it knows the context type: it calls the delegate directly and never boxes.
+- **A plain `Action`** when the API you call takes one, or when a callback is
+  created once and called many times. Calling a stored `AnyClosure` goes through
+  an invoker, so each call is slower than calling a stored delegate; the saving
+  is in creating it.
+
+Two closures are equal when their delegates are equal and their contexts have
+the same type and are equal by value. A `default` value can be compared and
+hashed; invoking it throws `InvalidOperationException`. The context cannot be
+changed or read back: for state the callback changes, pass an object.
+
+The sandbox timer (`TimerBenchmarks`), scheduling one callback and firing it:
+
+| Context | Storing a capturing lambda | Storing an `AnyClosureAction` |
+|---|---:|---:|
+| `this` | 44.8 ns, 64 B | 35.6 ns, 0 B |
+| `int` | 63.8 ns, 88 B | 34.8 ns, 0 B |
+
+Building a callback and handing it to a method (`CallbackBenchmarks`), and
+calling one that already exists (`InvocationBenchmarks`):
+
+| Method               | Build and pass | Call existing | Allocated |
+|----------------------|---------------:|--------------:|----------:|
+| CapturingLambda      |        37.8 ns |        0.0 ns |      88 B |
+| ClosureFunc          |         1.6 ns |        0.1 ns |         - |
+| AnyClosureFunc       |        13.5 ns |        1.4 ns |         - |
+| AnonymousClosureFunc |        57.3 ns |       12.7 ns |         - |
+
+Calling a stored `AnyClosureFunc` took 1.4 ns with an `int` context, 2.1 ns
+with a 16-byte struct and 2.3 ns with a boxed context. A stored lambda or
+typed closure costs almost nothing to call here, because the JIT inlines a
+delegate whose target it has seen; `AnyClosure` calls through its invoker
+instead. Measured with BenchmarkDotNet 0.15.8 on .NET 10.0.16, Linux x64,
+4 vCPU virtual machine; the timer rows are the mean of five launches.
 
 ### Anonymous closures
 
@@ -561,6 +641,15 @@ Below is a summary of the different closure types:
 - `RefClosureFunc<TContext, TArg, TResult>`: Captures a reference to a context variable and invokes a function with an argument, mutating the original variable.
   <br><br>
 - `RefClosureRefFunc<TContext, TArg, TResult>`: Captures a reference to a context variable and invokes a ref function with a ref argument, mutating both.
+
+### AnyClosure
+- `AnyClosureAction`: Hides the type of its context and invokes an action with it.
+  <br><br>
+- `AnyClosureAction<TArg>`: Hides the type of its context and invokes an action with it and an argument of type `TArg`.
+  <br><br>
+- `AnyClosureFunc<TResult>`: Hides the type of its context and invokes a function with it, returning `TResult`.
+  <br><br>
+- `AnyClosureFunc<TArg, TResult>`: Hides the type of its context and invokes a function with it and an argument, returning `TResult`.
 
 ### Anonymous Closures
 - `AnonymousClosure`: Represents an anonymous closure that can be used with any delegate type.
