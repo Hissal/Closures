@@ -17,7 +17,7 @@ namespace Closures;
 /// boxed into the reference, because the GC cannot see references kept in
 /// the inline bytes.
 /// </remarks>
-readonly struct AnyContext {
+internal readonly struct AnyContext {
     readonly object? reference;
     readonly InlineBytes bytes;
 
@@ -64,7 +64,7 @@ readonly struct AnyContext {
 /// <see cref="InlineContext{T}.Fits"/> first.
 /// </summary>
 [StructLayout(LayoutKind.Sequential)]
-readonly struct InlineBytes {
+internal readonly struct InlineBytes {
     public const int Size = 16;
 
     readonly long first;
@@ -104,7 +104,7 @@ readonly struct InlineBytes {
 }
 
 /// <summary>Whether a value of <typeparamref name="T"/> can go in <see cref="InlineBytes"/>.</summary>
-static class InlineContext<T> {
+internal static class InlineContext<T> {
 #if NET
     // A constant to the JIT, so a stored context takes one path and no check.
     public static bool Fits => Unsafe.SizeOf<T>() <= InlineBytes.Size && !RuntimeHelpers.IsReferenceOrContainsReferences<T>();
@@ -156,7 +156,7 @@ static class InlineContext<T> {
 /// closure of that type, so two closures share an invoker exactly when
 /// their contexts have the same type.
 /// </summary>
-abstract class AnyInvoker {
+internal abstract class AnyInvoker {
     public abstract bool ContextEquals(in AnyContext left, in AnyContext right);
     public abstract int GetContextHashCode(in AnyContext context);
 }
