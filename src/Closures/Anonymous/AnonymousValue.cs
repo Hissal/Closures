@@ -51,6 +51,7 @@ internal static class ValueTypeExtensions {
 /// A struct that can hold any value or reference type.
 /// </summary>
 [StructLayout(LayoutKind.Explicit)]
+[Obsolete("No replacement: the AnyClosure types store their context themselves. Will be removed in 2.0.")]
 public struct AnonymousValue : IEquatable<AnonymousValue> {
     [FieldOffset(0)] ValueType ValueType;
 

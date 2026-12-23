@@ -25,6 +25,8 @@ public class ClosureFactoryTest {
         });
     }
 
+// Closures.Anonymous is obsolete, and covered until it is removed in 2.0.
+#pragma warning disable CS0618
     [Test]
     public void AnonymousCreate_SetsProperties_WithoutRunningConstructor() {
         Action<int> action = _ => { };
@@ -38,6 +40,7 @@ public class ClosureFactoryTest {
             Assert.That(closure.MutatingBehaviour, Is.EqualTo(MutatingBehaviour.Mutate));
         });
     }
+#pragma warning restore CS0618
 
     struct ConstructedClosure : IClosure<int, Action<int>> {
         public readonly bool ConstructorRan;
@@ -51,6 +54,7 @@ public class ClosureFactoryTest {
         }
     }
 
+#pragma warning disable CS0618
     struct ConstructedAnonymousClosure : IAnonymousClosure {
         public readonly bool ConstructorRan;
         public AnonymousValue Context { get; init; }
@@ -67,4 +71,5 @@ public class ClosureFactoryTest {
         public bool Is<TClosureType>() where TClosureType : IClosure => false;
         public bool InvokableAs<TDelegate>() where TDelegate : Delegate => false;
     }
+#pragma warning restore CS0618
 }

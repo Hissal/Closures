@@ -19,16 +19,21 @@ namespace Closures.Anonymous;
 /// enabling efficient and type-safe invocation of anonymous closures at runtime.
 /// </para>
 /// </summary>
+[Obsolete("No replacement: the AnyClosure types call their delegates themselves. Will be removed in 2.0.")]
 public static class AnonymousInvokers {
     // Actions
+    [Obsolete("No replacement: the AnyClosure types call their delegates themselves. Will be removed in 2.0.")]
     public delegate void ActionInvoker(Delegate @delegate, ref AnonymousValue context, MutatingBehaviour mutatingBehaviour);
+    [Obsolete("No replacement: the AnyClosure types call their delegates themselves. Will be removed in 2.0.")]
     public delegate void ActionInvoker<TArg>(Delegate @delegate, ref AnonymousValue context, MutatingBehaviour mutatingBehaviour, ref TArg arg);
     
     static readonly ConcurrentDictionary<Type, ActionInvoker> s_actionInvokers = new();
     static readonly ConcurrentDictionary<Type, Delegate> s_argActionInvokers = new();
     
     // Funcs
+    [Obsolete("No replacement: the AnyClosure types call their delegates themselves. Will be removed in 2.0.")]
     public delegate TReturn FuncInvoker<out TReturn>(Delegate @delegate, ref AnonymousValue context, MutatingBehaviour mutatingBehaviour);
+    [Obsolete("No replacement: the AnyClosure types call their delegates themselves. Will be removed in 2.0.")]
     public delegate TReturn FuncInvoker<TArg, out TReturn>(Delegate @delegate, ref AnonymousValue context, MutatingBehaviour mutatingBehaviour, ref TArg arg);
     
     static readonly ConcurrentDictionary<Type, Delegate> s_funcInvokers = new();
@@ -50,12 +55,12 @@ public static class AnonymousInvokers {
     /// The invoker will handle both normal and mutating (ref context) actions.
     /// </summary>
     /// <param name="delegate">The closure delegate to invoke.</param>
-    /// <returns>An <see cref="InvalidOperationException"/> that can invoke the closure with a context and mutating behaviour.</returns>
+    /// <returns>An <see cref="ActionInvoker"/> that can invoke the closure with a context and mutating behaviour.</returns>
     /// <exception cref="ArgumentException">
-    /// Thrown if the delegate type does not have a context type.
+    /// Thrown if the delegate is not an action.
     /// </exception>
-    /// <exception cref="ActionInvoker">
-    /// Thrown if the delegate type does not match the expected signature for an anonymous action invoker.
+    /// <exception cref="InvalidOperationException">
+    /// Thrown if the delegate type does not have a context type.
     /// </exception>
     public static ActionInvoker GetActionInvoker(Delegate @delegate) {
         if (!AnonymousClosureUtil.IsAction(@delegate))
@@ -159,15 +164,15 @@ public static class AnonymousInvokers {
     /// </summary>
     /// <typeparam name="TArg">The type of the argument passed to the closure.</typeparam>
     /// <param name="delegate">The closure delegate to invoke.</param>
-    /// <returns>An <see cref="InvalidCastException"/> that can invoke the closure with a context, mutating behaviour, and argument.</returns>
+    /// <returns>An <see cref="ActionInvoker{TArg}"/> that can invoke the closure with a context, mutating behaviour, and argument.</returns>
     /// <exception cref="InvalidCastException">
     /// Thrown if the delegate argument type does not match <typeparamref name="TArg"/>.
     /// </exception>
     /// <exception cref="ArgumentException">
-    /// Thrown if the delegate type does not have a context or argument type.
+    /// Thrown if the delegate is not an action.
     /// </exception>
-    /// <exception cref="ActionInvoker{TArg}">
-    /// Thrown if the delegate type does not match the expected signature for an anonymous action invoker with an argument.
+    /// <exception cref="InvalidOperationException">
+    /// Thrown if the delegate type does not have a context or argument type.
     /// </exception>
     public static ActionInvoker<TArg> GetActionInvoker<TArg>(Delegate @delegate) {
         if (!AnonymousClosureUtil.IsAction(@delegate))
@@ -281,16 +286,16 @@ public static class AnonymousInvokers {
     /// </summary>
     /// <typeparam name="TReturn">The return type of the closure function.</typeparam>
     /// <param name="delegate">The closure delegate to invoke.</param>
-    /// <returns>An <see cref="InvalidCastException"/> that can invoke the closure with a context and mutating behaviour, returning a value.</returns>
+    /// <returns>A <see cref="FuncInvoker{TReturn}"/> that can invoke the closure with a context and mutating behaviour, returning a value.</returns>
     /// <exception cref="InvalidCastException">
     /// Thrown if the delegate return type does not match <typeparamref name="TReturn"/>.
     /// </exception>
     /// <exception cref="ArgumentException">
+    /// Thrown if the delegate is not a function.
+    /// </exception>
+    /// <exception cref="InvalidOperationException">
     /// Thrown if the delegate type does not have a context or return type.
     /// </exception>
-    /// <exception cref="FuncInvoker{TReturn}">
-    /// Thrown if the delegate type does not match the expected signature for an anonymous function invoker.
-    /// </exception>>
     public static FuncInvoker<TReturn> GetFuncInvoker<TReturn>(Delegate @delegate) {
         if (!AnonymousClosureUtil.IsFunc(@delegate))
             throw new ArgumentException($"Delegate '{@delegate.GetType()}' is not a valid function.");
@@ -407,15 +412,15 @@ public static class AnonymousInvokers {
     /// <typeparam name="TArg">The type of the argument passed to the closure.</typeparam>
     /// <typeparam name="TReturn">The return type of the closure function.</typeparam>
     /// <param name="delegate">The closure delegate to invoke.</param>
-    /// <returns>An <see cref="InvalidCastException"/> that can invoke the closure with a context, mutating behaviour, and argument, returning a value.</returns>
+    /// <returns>A <see cref="FuncInvoker{TArg,TReturn}"/> that can invoke the closure with a context, mutating behaviour, and argument, returning a value.</returns>
     /// <exception cref="InvalidCastException">
-    /// Thrown if the delegate argument or return type does not match <typeparamref name="TReturn"/> or <typeparamref name="TReturn"/>.
+    /// Thrown if the delegate argument or return type does not match <typeparamref name="TArg"/> or <typeparamref name="TReturn"/>.
     /// </exception>
     /// <exception cref="ArgumentException">
-    /// Thrown if the delegate type does not have a context, argument, or return type.
+    /// Thrown if the delegate is not a function.
     /// </exception>
-    /// <exception cref="FuncInvoker{TArg,TReturn}">
-    /// Thrown if the delegate type does not match the expected signature for an anonymous function invoker with an argument.
+    /// <exception cref="InvalidOperationException">
+    /// Thrown if the delegate type does not have a context, argument, or return type.
     /// </exception>
     public static FuncInvoker<TArg, TReturn> GetFuncInvoker<TArg, TReturn>(Delegate @delegate) {
         if (!AnonymousClosureUtil.IsFunc(@delegate))

@@ -22,6 +22,8 @@ public class CreationBenchmarks {
     [Benchmark]
     public ClosureFunc<int, int> ClosureFunc() => Closure.Func(value, static context => context + 1);
 
+// Closures.Anonymous is obsolete, and covered until it is removed in 2.0.
+#pragma warning disable CS0618
     [Benchmark]
     public AnonymousClosureFunc<int> AnonymousClosureFunc() =>
         AnonymousClosure.Func(value, static (int context) => context + 1);
@@ -29,6 +31,7 @@ public class CreationBenchmarks {
     [Benchmark]
     public AnonymousClosureFunc<int> AnonymousClosureFunc_StructContext() =>
         AnonymousClosure.Func(new Point(value, value), static (Point context) => context.X + 1);
+#pragma warning restore CS0618
 }
 
 /// <summary>A small user struct, which AnonymousValue cannot store unboxed.</summary>

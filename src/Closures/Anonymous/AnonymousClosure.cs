@@ -3,6 +3,7 @@
 /// <summary>
 /// Whether the closure should mutate the context or reset it after invocation.
 /// </summary>
+[Obsolete("Use a mutating typed closure, such as MutatingClosureAction<TContext>, or an object as the context of an AnyClosure type. Will be removed in 2.0.")]
 public enum MutatingBehaviour : byte {
     Mutate,
     Reset
@@ -11,6 +12,7 @@ public enum MutatingBehaviour : byte {
 /// <summary>
 /// Policy for handling exceptions during delegate invocation.
 /// </summary>
+[Obsolete("No replacement needed: an AnyClosure type checks the signature at compile time. Use try/catch for exceptions the delegate throws. Will be removed in 2.0.")]
 public enum ExceptionHandlingPolicy : byte {
     /// <summary>
     /// Return a failed result for the exceptions an invocation with the wrong
@@ -28,6 +30,7 @@ public enum ExceptionHandlingPolicy : byte {
 /// <summary>
 /// Represents an Anonymous Closure that encapsulates a delegate and a context.
 /// </summary>
+[Obsolete("Use the AnyClosure type with the right signature, such as AnyClosureAction or AnyClosureFunc<TResult>. Will be removed in 2.0.")]
 public interface IAnonymousClosure : IClosure<AnonymousValue, Delegate> {
     MutatingBehaviour MutatingBehaviour { get; init; }
     /// <summary>
@@ -55,6 +58,7 @@ public interface IAnonymousClosure : IClosure<AnonymousValue, Delegate> {
 /// Use with caution, as it is a type-erased structure that does not enforce type safety at compile time.
 /// </remarks>
 /// </summary>
+[Obsolete("Use the AnyClosure type with the right signature, such as AnyClosureAction or AnyClosureFunc<TResult>. Will be removed in 2.0.")]
 public partial record struct AnonymousClosure : IAnonymousClosure {
     public Delegate Delegate { get; init; }
     public AnonymousValue Context {

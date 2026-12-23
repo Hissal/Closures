@@ -5,6 +5,7 @@
 /// along with an <see cref="AnonymousValue"/> context and <see cref="MutatingBehaviour"/>.
 /// </summary>
 /// <typeparam name="TReturn">The return type of the delegate.</typeparam>
+[Obsolete("Use AnyClosureFunc<TResult>, or MutatingClosureFunc<TContext, TResult> if the delegate takes its context by ref. Will be removed in 2.0.")]
 public record struct AnonymousClosureFunc<TReturn> : IClosureFunc<AnonymousValue, TReturn, Delegate>, IAnonymousClosure {
     public Delegate Delegate { get; init; }
     public AnonymousValue Context {
@@ -100,6 +101,7 @@ public record struct AnonymousClosureFunc<TReturn> : IClosureFunc<AnonymousValue
 /// </summary>
 /// <typeparam name="TArg">The type of the argument passed to the delegate.</typeparam>
 /// <typeparam name="TReturn">The return type of the delegate.</typeparam>
+[Obsolete("Use AnyClosureFunc<TArg, TResult>, or a typed closure such as ClosureRefFunc<TContext, TArg, TResult> if the delegate takes its argument or context by ref. Will be removed in 2.0.")]
 public record struct AnonymousClosureFunc<TArg, TReturn> : IClosureRefFunc<AnonymousValue, TArg, TReturn, Delegate>, IAnonymousClosure {
     public Delegate Delegate { get; init; }
     public AnonymousValue Context {
