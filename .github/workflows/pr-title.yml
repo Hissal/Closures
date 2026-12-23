@@ -36,7 +36,9 @@ jobs:
             chore
             revert
             style
-          subjectPattern: ^(?![A-Z]).*[^.]$
+          # Dependabot's NuGet titles are "chore: Bump ...", so it is exempt
+          # from this pattern. An empty value turns the pattern off.
+          subjectPattern: ${{ github.event.pull_request.user.login != 'dependabot[bot]' && '^(?![A-Z]).*[^.]$' || '' }}
           subjectPatternError: >-
             The description "{subject}" in "{title}" must start with a
             lowercase letter and must not end with a period.
