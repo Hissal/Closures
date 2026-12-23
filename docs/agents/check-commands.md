@@ -10,6 +10,7 @@ The commands that check a change in this project, cheapest tier first. `verifyin
 | `dotnet test --project tests/Closures.Tests --filter "FullyQualifiedName~<TestClass>"` | One test class passes against the net10.0 library. About 6 s. | `edit loop` |
 | `dotnet test --solution Closures.slnx` | The full suite passes against the net10.0 library. | `task end` |
 | `dotnet build tests/Closures.Tests -p:ClosuresTargetFramework=<tfm> && dotnet test --solution Closures.slnx --no-build -p:ClosuresTargetFramework=<tfm>`, once each for `netstandard2.0` and `netstandard2.1` | The full suite passes against a netstandard library build (the `Reinterpret` pointer path, PolySharp). | `task end` |
+| `dotnet pack src/Closures/Closures.csproj -c Release -o artifacts/packages` | The package has no source or binary break against the baseline release (RELEASING.md, "Compatibility baseline"). About 20 s. | `task end` |
 | `.github/workflows/ci.yml` | Release build, the suite against net9.0 (needs the .NET 9 runtime) and the other targets, and the NuGet pack. | `CI` |
 
 ## Cost tiers

@@ -35,17 +35,14 @@ internal readonly struct AnyContext {
 
     /// <summary>
     /// Reads the context back. <typeparamref name="TContext"/> must be the
-    /// type it was stored as.
+    /// type it was stored as. A torn read of a closure can break that: the cast
+    /// then throws instead of returning an object of the wrong type, while
+    /// inline bytes come back as a wrong value.
     /// </summary>
-    // Inlined, so shared generic code for a reference type needs no lookup here.
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public TContext Get<TContext>() {
         if (InlineContext<TContext>.Fits)
             return bytes.Read<TContext>();
-#if NET
-        if (!typeof(TContext).IsValueType)
-            return Unsafe.As<object?, TContext>(ref Unsafe.AsRef(in reference));
-#endif
         // Unboxes a value type: a null box is a null Nullable<T>.
         return (TContext)reference!;
     }

@@ -21,9 +21,12 @@ public class ConversionBenchmarks {
     [Benchmark]
     public Func<int> ToFunc() => closure.ToFunc();
 
+// Closures.Anonymous is obsolete, and covered until it is removed in 2.0.
+#pragma warning disable CS0618
     [Benchmark]
     public AnonymousClosure AsAnonymous() => closure.AsAnonymous();
 
     [Benchmark]
     public AnonymousClosureFunc<int> AsAnonymousFunc() => closure.AsAnonymousFunc();
+#pragma warning restore CS0618
 }

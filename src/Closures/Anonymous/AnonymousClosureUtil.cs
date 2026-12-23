@@ -10,6 +10,7 @@ namespace Closures.Anonymous;
 /// <remarks>
 /// Do not use with normal delegates, methods such as <see cref="HasArg(System.Delegate)"/> skips the first argument (context).
 /// </remarks>
+[Obsolete("No replacement: the AnyClosure types check their signature at compile time. Will be removed in 2.0.")]
 public static class AnonymousClosureUtil {
     static readonly ConcurrentDictionary<Type, Type> s_closureTypeToInterfaceTypeMap = new ();
     static readonly ConcurrentDictionary<Type, Type[]> s_interfaceTypeToGenericArgumentsMap = new ();

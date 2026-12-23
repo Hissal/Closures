@@ -22,6 +22,14 @@
         <NoWarn>$(NoWarn);CS1591</NoWarn>
     </PropertyGroup>
 
+    <!-- Pack fails on a source or binary break against this published release.
+         release-please does not bump it: raise it by hand after a release is
+         on nuget.org (RELEASING.md, "Compatibility baseline"). -->
+    <PropertyGroup>
+        <EnablePackageValidation>true</EnablePackageValidation>
+        <PackageValidationBaselineVersion>1.2.1</PackageValidationBaselineVersion>
+    </PropertyGroup>
+
     <!-- netstandard reinterprets values through pointers (Reinterpret.cs);
          net9.0 and net10.0 use Unsafe.As and stay free of unsafe code. -->
     <PropertyGroup Condition="$(TargetFramework.StartsWith('netstandard'))">

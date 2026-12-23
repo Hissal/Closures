@@ -8,10 +8,14 @@ public static partial class ClosureExtensions {
     /// <remarks>
     /// Use it to hand a closure to a method that takes a plain delegate and calls it
     /// before returning. Do not let the delegate outlive <paramref name="use"/>: not in
-    /// a field, an event or an <c>async</c> callback. The delegate object is reused, so
-    /// a late call throws <see cref="ObjectDisposedException"/> at first, but silently
-    /// runs another closure once the object has a new owner. Set
-    /// <see cref="ClosureManager.DetectLateCalls"/> to make every late call throw.
+    /// a field, an event, an <c>async</c> callback, a method that returns a task, or a lazy
+    /// LINQ query. <c>Where</c>, <c>Select</c> and other lazy operators call the delegate
+    /// only when their result is read, so read it inside <paramref name="use"/>, for example
+    /// with <c>ToArray</c>. Otherwise convert the closure with <c>ToAction</c> or
+    /// <c>ToFunc</c> instead. The delegate object is reused, so a late call throws
+    /// <see cref="ObjectDisposedException"/> at first, but silently runs another closure
+    /// once the object has a new owner. Set <see cref="ClosureManager.DetectLateCalls"/>
+    /// to make every late call throw.
     /// </remarks>
     /// <param name="closure">The closure the delegate invokes.</param>
     /// <param name="state">Passed to <paramref name="use"/>, so that it can be a static lambda.</param>

@@ -104,6 +104,22 @@ public sealed class AnyClosureTest {
             Is.EqualTo(new[] { "object", "int 7", "Blue", "1,2", "3,4,5", "tuple 9" }));
     }
 
+    [Test]
+    public void VariantDelegate_ReceivesContextAndReturnsResult() {
+        var received = new List<object>();
+        Action<object> action = received.Add;
+        Action<object, int> actionWithArg = (context, _) => received.Add(context);
+        Func<object, string> func = static context => $"{context}!";
+        Func<object, int, string> funcWithArg = static (context, arg) => $"{context}{arg}";
+
+        AnyClosure.Action<string>("a", action).Invoke();
+        AnyClosure.Action<string, int>("b", actionWithArg).Invoke(1);
+
+        Assert.That(received, Is.EqualTo(new[] { "a", "b" }));
+        Assert.That(AnyClosure.Func<string, object>("c", func).Invoke(), Is.EqualTo("c!"));
+        Assert.That(AnyClosure.Func<string, int, object>("d", funcWithArg).Invoke(2), Is.EqualTo("d2"));
+    }
+
     // Every kind of context comes back unchanged, through every closure type.
 
     /// <summary>Each closure type passes <paramref name="value"/> to its delegate exactly once.</summary>

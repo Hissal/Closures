@@ -4,8 +4,9 @@ updates:
     directory: /
     schedule:
       interval: weekly
-    # "chore(deps): bump ..." (CONTRIBUTING.md). Every NuGet dependency is
-    # test, benchmark or build-time only, so these updates never release.
+    # Titles come out as "chore: Bump ...", without the scope
+    # (CONTRIBUTING.md). Every NuGet dependency is test, benchmark or
+    # build-time only, so these updates never release.
     commit-message:
       prefix: chore
       include: scope

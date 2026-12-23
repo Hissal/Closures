@@ -20,7 +20,9 @@ type(scope): description
 - A `!` after the type or scope marks a breaking change.
 - Wrap commit bodies at 72 characters.
 
-The **PR title** check fails a PR whose title breaks these rules.
+The **PR title** check fails a PR whose title breaks these rules. It holds
+Dependabot's PRs to the type, but not to the lowercase, full stop or length
+rules.
 
 Examples:
 
@@ -38,8 +40,8 @@ notes. Any `feat`, `fix`, `perf`, `revert`, `refactor`, `docs` or `build`
 commit opens or updates the release PR. `feat` bumps the minor version, `!`
 or a `BREAKING CHANGE:` footer bumps the major version, and the rest bump
 the patch version. `test`, `ci`, `chore` and `style` never cause a release
-and are left out of the notes. Dependabot titles its PRs `chore(deps): ...`
-(NuGet) and `ci(deps): ...` (GitHub Actions), so they never release.
+and are left out of the notes. Dependabot titles its PRs `chore: Bump ...`
+(NuGet) and `ci(deps): bump ...` (GitHub Actions), so they never release.
 
 ## Branch names
 
