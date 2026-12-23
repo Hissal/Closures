@@ -243,6 +243,12 @@ must see every reference, so a struct holding one cannot go in the bytes.
 it must clear it, for example by removing it from the list or overwriting it
 with `default`, or the context stays in memory until the slot is reused.
 
+**A stored closure is not synchronized.** It is several words long, so a field that
+one thread writes while another invokes it needs a lock. Without one, the reader can
+mix parts of two closures. Such a call never passes an object of the wrong type: it
+throws, usually `InvalidCastException`, or runs a callback with a context that is not
+its own, which can be null or, for a small struct, a wrong value.
+
 **When something else is better:**
 
 - **A typed closure** (`Closure.Action`, `Closure.Func`) when the code that
