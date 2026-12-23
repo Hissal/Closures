@@ -1,4 +1,5 @@
-﻿using Closures;
+﻿using System.Runtime.CompilerServices;
+using Closures;
 
 namespace ClosureTests;
 
@@ -32,6 +33,8 @@ public class ScopedTest {
         public void Both(Action<int> first, Func<int> second) => first(second());
         public bool TryGet(ref int total, out int result, Func<int, int> func) { result = func(total); total++; return true; }
         public void Keep(Func<int> func) => Kept = func;
+        public (string, string, int) Trace(Action action, [CallerMemberName] string member = "", [CallerFilePath] string file = "", [CallerLineNumber] int line = 0) => (member, file, line);
+        public string? Describe(Func<int, bool> check, int value, [CallerArgumentExpression(nameof(value))] string? text = null) => check(value) ? text : null;
     }
 
     static readonly Api s_api = new();
@@ -70,6 +73,21 @@ public class ScopedTest {
 
         Assert.That(counter.Value, Is.EqualTo(110));
         Assert.That(found, Is.EqualTo("b"));
+    }
+
+    [Test]
+    public void CallerInfo_DescribesTheCallInUserCode() {
+        var closure = Closure.Action(1, static (int _) => { });
+        int one = 1;
+
+        var expected = s_api.Trace(closure.ToAction()); var actual = s_api.Trace(closure.Scoped());
+        var passed = s_api.Trace(closure.Scoped(), "passed", line: 7);
+        string? text = s_api.Describe(Closure.Func(1, static (int c, int arg) => arg > c).Scoped(), one + 2);
+
+        Assert.That(actual, Is.EqualTo(expected));
+        Assert.That(actual.Item1, Is.EqualTo(nameof(CallerInfo_DescribesTheCallInUserCode)));
+        Assert.That(passed, Is.EqualTo(("passed", expected.Item2, 7)));
+        Assert.That(text, Is.EqualTo("one + 2"));
     }
 
     [Test]

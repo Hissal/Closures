@@ -5,57 +5,71 @@ using Microsoft.CodeAnalysis.CSharp.Syntax;
 
 namespace Closures.Generators;
 
+/// <summary>A closure an argument passes, and the delegate signature it can stand in for.</summary>
+internal sealed record ScopedArgument(INamedTypeSymbol Closure, ITypeSymbol? Arg, ITypeSymbol? Result);
+
+/// <summary>A parameter of the method that the overload declares and passes on.</summary>
+/// <param name="Scoped">The closure it receives, if it does.</param>
+/// <param name="Attributes">Attributes to declare it with.</param>
+/// <param name="Default">Its default value as C#, or null when the overload requires it.</param>
+internal sealed record PassedParameter(IParameterSymbol Parameter, ScopedArgument? Scoped, string Attributes = "", string? Default = null);
+
 /// <summary>Finds the methods a call with a <c>Scoped()</c> argument could mean.</summary>
 internal static class ScopedCallAnalyzer {
-    /// <summary>An argument that passes a closure, and the delegate signature it can stand in for.</summary>
-    internal sealed record ScopedArgument(INamedTypeSymbol Closure, ITypeSymbol? Arg, ITypeSymbol? Result);
+    public const string ConstructorReason = "an overload cannot be added to a constructor";
 
     public static bool IsCandidate(SyntaxNode node) =>
-        ArgumentsOf(node) is { } arguments && arguments.Arguments.Any(static argument => IsScopedCall(argument.Expression));
+        ArgumentsOf(node) is { } arguments && arguments.Arguments.Any(static argument => IsDirect(argument));
 
-    static ArgumentListSyntax? ArgumentsOf(SyntaxNode node) => node switch {
+    public static ArgumentListSyntax? ArgumentsOf(SyntaxNode node) => node switch {
         InvocationExpressionSyntax invocation => invocation.ArgumentList,
         BaseObjectCreationExpressionSyntax creation => creation.ArgumentList,
         _ => null,
     };
+
+    /// <summary>True for <c>closure.Scoped()</c> itself, possibly in parentheses.</summary>
+    public static bool IsDirect(ArgumentSyntax argument) => IsScopedCall(WithoutParentheses(argument.Expression));
 
     static bool IsScopedCall(ExpressionSyntax expression) => expression is InvocationExpressionSyntax {
         ArgumentList.Arguments.Count: 0,
         Expression: MemberAccessExpressionSyntax { Name.Identifier.ValueText: "Scoped" },
     };
 
+    static ExpressionSyntax WithoutParentheses(ExpressionSyntax expression) =>
+        expression is ParenthesizedExpressionSyntax parenthesized ? WithoutParentheses(parenthesized.Expression) : expression;
+
     public static ScopedCall? Analyze(SyntaxNode node, SemanticModel model, CancellationToken cancellation) {
         var arguments = ArgumentsOf(node)!.Arguments;
+        if (HasUninferredClosure(arguments, model, cancellation))
+            return Fail(node, "the closure's type cannot be inferred; write the types out, for example Closure.Func<int, Enemy, bool>(...)");
+
         var scoped = new Dictionary<int, ScopedArgument>();
-
         for (int i = 0; i < arguments.Count; i++) {
-            if (!IsScopedCall(arguments[i].Expression)) continue;
-
-            var type = model.GetTypeInfo(arguments[i].Expression, cancellation).Type;
-            if (type is null or IErrorTypeSymbol) {
-                // Not necessarily ours: any library can have a method named Scoped.
-                if (!IsClosure(arguments[i].Expression, model, cancellation)) continue;
-                return Fail(node, "the closure's type cannot be inferred; write the types out, for example Closure.Func<int, Enemy, bool>(...)");
-            }
-            if (ReadScoped(type) is { } argument) scoped.Add(i, argument);
+            if (IsDirect(arguments[i]) && model.GetTypeInfo(arguments[i].Expression, cancellation).Type is { } type && ReadScoped(type) is { } argument)
+                scoped.Add(i, argument);
         }
         if (scoped.Count == 0) return null;
 
-        if (node is not InvocationExpressionSyntax invocation)
-            return Fail(node, "an overload cannot be added to a constructor");
-        if (model.GetSymbolInfo(invocation, cancellation).Symbol is not null)
+        if (model.GetSymbolInfo(node, cancellation).Symbol is not null)
             return null; // Already compiles; someone wrote the overload by hand.
+
+        var methods = MethodsOf(node, model, cancellation);
+        if (HasMisplacedScoped(arguments, methods, model, cancellation)) return null; // IndirectScopedAnalyzer reports it.
+        if (node is not InvocationExpressionSyntax invocation) return Fail(node, ConstructorReason);
 
         string? reason = null;
         var overloads = ImmutableArray.CreateBuilder<Overload>();
-        foreach (var method in model.GetMemberGroup(invocation.Expression, cancellation).OfType<IMethodSymbol>()) {
+        foreach (var method in methods) {
             if (MapParameters(method, arguments, scoped) is not { } parameters) continue;
 
             if (FindProblem(method, invocation, parameters, model, cancellation) is { } problem) {
                 reason ??= problem;
                 continue;
             }
-            overloads.Add(SourceWriter.Write(method, parameters, NamespaceOf(invocation, model, cancellation)));
+            string callNamespace = NamespaceOf(invocation, model, cancellation);
+            var overload = SourceWriter.Write(method, parameters, callNamespace);
+            var widened = CallerInfo.AddTo(parameters, method, model.Compilation, cancellation);
+            overloads.Add(widened == parameters ? overload : SourceWriter.Write(method, widened, callNamespace) with { Narrow = overload });
         }
 
         return overloads.Count > 0
@@ -65,19 +79,61 @@ internal static class ScopedCallAnalyzer {
 
     static ScopedCall Fail(SyntaxNode node, string reason) => new(default, Problem.At(node, reason));
 
-    /// <summary>True when an unresolved <c>x.Scoped()</c> starts from this library's factory methods.</summary>
-    static bool IsClosure(ExpressionSyntax scopedCall, SemanticModel model, CancellationToken cancellation) {
-        var closure = ((MemberAccessExpressionSyntax)((InvocationExpressionSyntax)scopedCall).Expression).Expression;
-        return closure is InvocationExpressionSyntax { Expression: var factory }
-            && model.GetMemberGroup(factory, cancellation).Any(static method => IsInClosures(method.ContainingType));
+    /// <summary>The methods or constructors the call could mean.</summary>
+    public static ImmutableArray<IMethodSymbol> MethodsOf(SyntaxNode node, SemanticModel model, CancellationToken cancellation) {
+        var symbols = node is InvocationExpressionSyntax invocation
+            ? model.GetMemberGroup(invocation.Expression, cancellation)
+            : model.GetSymbolInfo(node, cancellation).CandidateSymbols;
+        return symbols.OfType<IMethodSymbol>().ToImmutableArray();
     }
 
-    static bool IsInClosures(ITypeSymbol? type) =>
+    /// <summary>
+    /// True when an argument other than <c>closure.Scoped()</c> itself has a <c>Scoped</c> value,
+    /// and no overload written by hand takes it there, itself or as something it converts to.
+    /// </summary>
+    public static bool HasMisplacedScoped(
+        SeparatedSyntaxList<ArgumentSyntax> arguments, ImmutableArray<IMethodSymbol> methods, SemanticModel model, CancellationToken cancellation) {
+        for (int i = 0; i < arguments.Count; i++) {
+            if (!IsDirect(arguments[i]) && FindScopedType(arguments[i].Expression, model, cancellation) is { } type
+                && !methods.Any(method => IsTaken(method, i, type))) return true;
+        }
+        return false;
+
+        bool IsTaken(IMethodSymbol method, int index, ITypeSymbol type) =>
+            method.ContainingType?.Name != ScopedOverloadGenerator.OverloadsClass
+            && ParametersOf(method, arguments) is { } parameters
+            && (model.Compilation.ClassifyConversion(type, parameters[index].Type).IsImplicit
+                || (method.IsGenericMethod && IsScoped(parameters[index].Type)));
+    }
+
+    /// <summary>
+    /// The type of an expression that is a <c>Scoped</c> value, or of the first branch that is:
+    /// branches of different types have no type together.
+    /// </summary>
+    static ITypeSymbol? FindScopedType(ExpressionSyntax expression, SemanticModel model, CancellationToken cancellation) => expression switch {
+        ParenthesizedExpressionSyntax parenthesized => FindScopedType(parenthesized.Expression, model, cancellation),
+        ConditionalExpressionSyntax conditional => FindScopedType(conditional.WhenTrue, model, cancellation) ?? FindScopedType(conditional.WhenFalse, model, cancellation),
+        SwitchExpressionSyntax choice => choice.Arms.Select(arm => FindScopedType(arm.Expression, model, cancellation)).FirstOrDefault(static found => found is not null),
+        _ => model.GetTypeInfo(expression, cancellation).Type is { } type && IsScoped(type) ? type : null,
+    };
+
+    /// <summary>
+    /// True when the type of a <c>closure.Scoped()</c> argument is unknown, but it starts from
+    /// this library's factory methods. Any other library can have a method named Scoped.
+    /// </summary>
+    public static bool HasUninferredClosure(SeparatedSyntaxList<ArgumentSyntax> arguments, SemanticModel model, CancellationToken cancellation) =>
+        arguments.Where(IsDirect).Select(static argument => WithoutParentheses(argument.Expression)).Any(scopedCall =>
+            model.GetTypeInfo(scopedCall, cancellation).Type is null or IErrorTypeSymbol
+            && scopedCall is InvocationExpressionSyntax { Expression: MemberAccessExpressionSyntax { Expression: InvocationExpressionSyntax { Expression: var factory } } }
+            && model.GetMemberGroup(factory, cancellation).Any(static method => IsInClosures(method.ContainingType)));
+
+    public static bool IsInClosures(ITypeSymbol? type) =>
         type?.ContainingNamespace is { Name: "Closures", ContainingNamespace.IsGlobalNamespace: true };
 
+    public static bool IsScoped(ITypeSymbol type) => type is INamedTypeSymbol { Name: "Scoped", Arity: 1 } && IsInClosures(type);
+
     static ScopedArgument? ReadScoped(ITypeSymbol type) {
-        if (type is not INamedTypeSymbol { Name: "Scoped", TypeArguments: [INamedTypeSymbol closure] } || !IsInClosures(type))
-            return null;
+        if (!IsScoped(type) || type is not INamedTypeSymbol { TypeArguments: [INamedTypeSymbol closure] }) return null;
 
         var types = closure.TypeArguments;
         return (closure.Name, types.Length) switch {
@@ -90,13 +146,11 @@ internal static class ScopedCallAnalyzer {
     }
 
     /// <summary>
-    /// The parameters the call passes, in declaration order, with the closure for each that
-    /// receives one. Null when the arguments cannot belong to <paramref name="method"/>.
+    /// The parameter each argument is for. Null when the arguments cannot belong to
+    /// <paramref name="method"/>, whatever their types.
     /// </summary>
-    static ImmutableArray<(IParameterSymbol Parameter, ScopedArgument? Scoped)>? MapParameters(
-        IMethodSymbol method, SeparatedSyntaxList<ArgumentSyntax> arguments, Dictionary<int, ScopedArgument> scoped) {
-        var passed = new SortedDictionary<int, ScopedArgument?>();
-
+    static ImmutableArray<IParameterSymbol>? ParametersOf(IMethodSymbol method, SeparatedSyntaxList<ArgumentSyntax> arguments) {
+        var parameters = ImmutableArray.CreateBuilder<IParameterSymbol>(arguments.Count);
         for (int i = 0; i < arguments.Count; i++) {
             var parameter = arguments[i].NameColon is { Name.Identifier.ValueText: var name }
                 ? method.Parameters.FirstOrDefault(candidate => candidate.Name == name)
@@ -104,15 +158,29 @@ internal static class ScopedCallAnalyzer {
                     ? method.Parameters[i]
                     : method.Parameters.LastOrDefault(static last => last.IsParams);
             if (parameter is null) return null;
-
-            scoped.TryGetValue(i, out var closure);
-            if (closure is not null && !Accepts(parameter.Type, closure)) return null;
-            passed[parameter.Ordinal] = closure;
+            parameters.Add(parameter);
         }
 
-        return method.Parameters.All(parameter => parameter.IsOptional || parameter.IsParams || passed.ContainsKey(parameter.Ordinal))
-            ? passed.Select(entry => (method.Parameters[entry.Key], entry.Value)).ToImmutableArray()
+        return method.Parameters.All(parameter => parameter.IsOptional || parameter.IsParams || parameters.Any(given => given.Ordinal == parameter.Ordinal))
+            ? parameters.ToImmutable()
             : null;
+    }
+
+    /// <summary>
+    /// The parameters the call passes, in declaration order, with the closure for each that
+    /// receives one. Null when the arguments cannot belong to <paramref name="method"/>.
+    /// </summary>
+    static ImmutableArray<PassedParameter>? MapParameters(
+        IMethodSymbol method, SeparatedSyntaxList<ArgumentSyntax> arguments, Dictionary<int, ScopedArgument> scoped) {
+        if (ParametersOf(method, arguments) is not { } parameters) return null;
+
+        var passed = new SortedDictionary<int, ScopedArgument?>();
+        for (int i = 0; i < parameters.Length; i++) {
+            scoped.TryGetValue(i, out var closure);
+            if (closure is not null && !Accepts(parameters[i].Type, closure)) return null;
+            passed[parameters[i].Ordinal] = closure;
+        }
+        return passed.Select(entry => new PassedParameter(method.Parameters[entry.Key], entry.Value)).ToImmutableArray();
     }
 
     static bool Accepts(ITypeSymbol parameterType, ScopedArgument closure) {
@@ -134,7 +202,7 @@ internal static class ScopedCallAnalyzer {
 
     static string? FindProblem(
         IMethodSymbol method, InvocationExpressionSyntax call,
-        ImmutableArray<(IParameterSymbol Parameter, ScopedArgument? Scoped)> parameters,
+        ImmutableArray<PassedParameter> parameters,
         SemanticModel model, CancellationToken cancellation) {
         string name = method.Name;
 
@@ -152,6 +220,7 @@ internal static class ScopedCallAnalyzer {
 
         if (method.ReducedFrom is { } extension) {
             if (extension.Parameters[0].RefKind != RefKind.None) return $"'{name}' takes its receiver by reference";
+            if (FindUnusable(extension.ContainingType) is { } unusable) return $"'{name}' is declared in {unusable}";
         }
         else if (method.ContainingType.IsValueType
                      ? !method.ContainingType.IsReadOnly
@@ -166,12 +235,16 @@ internal static class ScopedCallAnalyzer {
             .Append(method.ReturnType)
             .Append(SourceWriter.ReceiverType(method));
         foreach (var type in types) {
-            if (FindUnusable(type) is { } unusable) return $"its signature uses {unusable}";
+            if (FindUnusable(type) is { } part) return $"its signature uses {part}";
             if (!model.Compilation.IsSymbolAccessibleWithin(type, within))
                 return $"its signature uses '{type.ToDisplayString()}', which is private or protected; make it internal or public";
         }
         return null;
     }
+
+    /// <summary>True when generated code can use the type.</summary>
+    public static bool CanName(ITypeSymbol type, Compilation compilation) =>
+        FindUnusable(type) is null && compilation.IsSymbolAccessibleWithin(type, compilation.Assembly);
 
     /// <summary>Describes a part of the type that generated code cannot name, if there is one.</summary>
     static string? FindUnusable(ITypeSymbol type) => type switch {
@@ -179,10 +252,18 @@ internal static class ScopedCallAnalyzer {
         IPointerTypeSymbol or IFunctionPointerTypeSymbol => "a pointer",
         IArrayTypeSymbol array => FindUnusable(array.ElementType),
         INamedTypeSymbol { IsAnonymousType: true } => "an anonymous type",
+        INamedTypeSymbol named when IsFileLocal(named) => $"the file-local type '{named.Name}'",
         INamedTypeSymbol named => named.TypeArguments.Select(FindUnusable).FirstOrDefault(static found => found is not null)
             ?? (named.ContainingType is { } outer ? FindUnusable(outer) : null),
         _ => null,
     };
+
+    /// <summary>
+    /// Looks for the modifier in the source, as Roslyn 4.3 has no API for it. That is enough:
+    /// only code in the same file can use the type.
+    /// </summary>
+    static bool IsFileLocal(INamedTypeSymbol type) => type.DeclaringSyntaxReferences.Any(static declaration =>
+        declaration.GetSyntax() is MemberDeclarationSyntax { Modifiers: var modifiers } && modifiers.Any(static modifier => modifier.ValueText == "file"));
 
     static string NamespaceOf(SyntaxNode call, SemanticModel model, CancellationToken cancellation) =>
         model.GetEnclosingSymbol(call.SpanStart, cancellation)?.ContainingNamespace is { IsGlobalNamespace: false } containing
