@@ -21,7 +21,8 @@ public static partial class ClosureExtensions {
     /// </summary>
     /// <remarks>
     /// A source generator adds the overload this needs. Where it cannot, such as for static
-    /// and generic methods, it reports an error; use <c>UseScoped</c> there. The delegate
+    /// and generic methods, it reports an error; use <c>UseScoped</c> there, with the same
+    /// limit: lazy LINQ operators call the delegate after they return. The delegate
     /// object is reused, so a late call throws <see cref="ObjectDisposedException"/> at
     /// first, but silently runs another closure once the object has a new owner. Set
     /// <see cref="ClosureManager.DetectLateCalls"/> to make every late call throw.

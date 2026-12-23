@@ -155,14 +155,14 @@ They are useful when you want to invoke the closure multiple times with the cont
 ```csharp
 // Example of MutatingClosureAction
 var mutatingClosureAction = MutatingClosure.Action(10, (ref int context) => {
-    Console.WriteLine(context)
-    context += 5
+    Console.WriteLine(context);
+    context += 5;
 });
 mutatingClosureAction.Invoke(); // Output: 10
 mutatingClosureAction.Invoke(); // Output: 15
 
 // Example of MutatingClosureFunc
-var mutatingClosureFunc = Closure.Func(20, (ref int context) => context *= 2);
+var mutatingClosureFunc = MutatingClosure.Func(20, (ref int context) => context *= 2);
 Console.WriteLine(mutatingClosureFunc.Invoke()); // Output: 40
 Console.WriteLine(mutatingClosureFunc.Invoke()); // Output: 80
 ```
@@ -410,7 +410,7 @@ var customClosure = Closure.Custom<int, CustomDelegate>(100,
     (int context, string message, ref int mutatableInt) => {
     Console.WriteLine($"Context: {context}, message: {message}, mutatableInt: {mutatableInt}");
     mutatableInt = context;
-}));
+});
     
 int mutatableInt = 1;
 customClosure.Delegate.Invoke(customClosure.Context, "Hello World!", ref mutatableInt); 
@@ -490,7 +490,7 @@ Some methods cannot be given an extra overload. The generator then reports error
 `CLOSURES001` with the reason. This happens for:
 
 - static methods, such as `Parallel.For`, and constructors
-- generic methods, including most of LINQ
+- generic methods, including most of LINQ; read [Lazy LINQ and async methods](#lazy-linq-and-async-methods) first
 - calls without a receiver; write `this.Method(...)` instead
 - methods or types that are `private` or `protected`
 - methods on a struct that is not `readonly`
@@ -499,8 +499,8 @@ Some methods cannot be given an extra overload. The generator then reports error
 If a closure's own lambda contains another `.Scoped()` call, the compiler may not be able to
 infer the closure's types. Write them out, for example `Closure.Func<int, Enemy, bool>(...)`.
 
-Use `UseScoped` in these cases. It lends the delegate to a callback and takes it back when
-the callback returns:
+Use `UseScoped` in these cases, if the method calls the delegate before it returns. It lends
+the delegate to a callback and takes it back when the callback returns:
 
 ```csharp
 void ApplyGain(float[] samples, float gain) {
@@ -523,6 +523,31 @@ The delegate is always an `Action` or `Func`. Converting it to another delegate 
 as the `Predicate<T>` that `List<T>.RemoveAll` takes, allocates a new delegate.
 
 The same limit applies as for `Scoped`: the delegate must not be used after the callback returns.
+A late call throws `ObjectDisposedException` or silently runs a *different* closure.
+
+#### Lazy LINQ and async methods
+
+**Do not return a lazy LINQ query from `UseScoped`.** `Where`, `Select`, `OrderBy` and the
+other operators that return a sequence do not call the delegate until you read the result,
+and by then `UseScoped` has taken it back. Read the result inside the callback, for example
+with `ToArray()` or `Count()`:
+
+```csharp
+int[] Above(int[] numbers, int limit) =>
+    Closure.Func(limit, static (int limit, int number) => number > limit)
+        .UseScoped(numbers, static (numbers, isAbove) => numbers.Where(isAbove).ToArray());
+```
+
+To return the query itself, use `ToFunc()`, which creates a delegate that stays valid:
+
+```csharp
+IEnumerable<int> LazyAbove(int[] numbers, int limit) =>
+    numbers.Where(Closure.Func(limit, static (int limit, int number) => number > limit).ToFunc());
+```
+
+The same goes for `async` callbacks and for methods that return a `Task`: they return at the
+first `await` that has to wait, and may call the delegate after that. Awaiting the task that
+`UseScoped` returns does not help. Use `ToAction()` or `ToFunc()` there as well.
 
 ### Passing a closure that is called once, later
 
@@ -677,9 +702,10 @@ Below is a summary of the different closure types:
 ### Unexpected value captured by closure
 
 When creating delegates that capture values, it's important to understand how variable capture works in C#.
-When you create a delegate that uses a variable from the outside scope, it boxes it and values get turned to references.
-This not only means that it will create a heap allocation for the captured variable,
-but also that the variable is captured by reference, not by value. 
+When a lambda uses a variable from the outside scope, the compiler moves that variable into an object on the heap,
+which the lambda and the surrounding code share.
+This not only means a heap allocation for the captured variable,
+but also that the lambda sees the variable itself, not a copy of the value it had when the lambda was created.
 If you create an action inside a loop like below it may lead to unexpected behaviour.
 
 The following code might not work as expected:
@@ -724,7 +750,7 @@ List<ClosureAction<int>> actions = new List<ClosureAction<int>>();
 for (int i = 0; i < 3; i++) {
     // Create a closure that captures the current value of i
     var action = Closure.Action(i, (context) => Console.WriteLine($"{context}"));
-    actions.Add(closure);
+    actions.Add(action);
 }
 
 foreach (var action in actions) {
