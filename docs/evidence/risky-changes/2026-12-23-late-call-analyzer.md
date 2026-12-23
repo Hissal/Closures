@@ -68,7 +68,7 @@ Known limit: a call whose closure fits two overloads that differ in delegate typ
 Passing an optional argument by a name that only one of them has selects the overload.
 
 ## Approval
-Owner (@Hissal): asked for this change on 2026-12-23; approval of the warning's default severity and scope pending
+Owner (@Hissal): approved on 2026-12-23 for `CLOSURES002` as a warning that is on by default
 
 ## Post-ship check
 There is no telemetry. Before release, compile one call that warns and one that does not in the Unity 6000.3 Editor. After release, watch the repository's issues for `CLOSURES002` on methods that call the delegate before returning; more than a few would mean the severity or the list of types is wrong.
