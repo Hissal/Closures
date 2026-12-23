@@ -55,4 +55,38 @@ public sealed class AnyClosureEdgeCases {
             Assert.Throws<InvalidTimeZoneException>(() => AnyClosure.Func<int, int, int>(1, static (_, _) => throw new InvalidTimeZoneException()).Invoke(1));
         });
     }
+
+    // Mixed-up parts, as a read torn by another thread's write can produce.
+
+    [Test]
+    public void DelegateOfAnotherContextType_Invoke_Throws() {
+        var context = AnyContext.From("text");
+
+        Assert.Multiple(() => {
+            Assert.Throws<InvalidCastException>(() => new AnyClosureAction(
+                AnyClosureAction.Invoker<string>.Instance, static (Version _) => { }, context).Invoke(), "Action");
+            Assert.Throws<InvalidCastException>(() => new AnyClosureAction<int>(
+                AnyClosureAction<int>.Invoker<string>.Instance, static (Version _, int _) => { }, context).Invoke(1), "Action with arg");
+            Assert.Throws<InvalidCastException>(() => new AnyClosureFunc<int>(
+                AnyClosureFunc<int>.Invoker<string>.Instance, static (Version _) => 0, context).Invoke(), "Func");
+            Assert.Throws<InvalidCastException>(() => new AnyClosureFunc<int, int>(
+                AnyClosureFunc<int, int>.Invoker<string>.Instance, static (Version _, int _) => 0, context).Invoke(1), "Func with arg");
+        });
+    }
+
+    [Test]
+    public void ReferenceContextOfAnotherType_Invoke_Throws() {
+        var context = AnyContext.From("text");
+
+        Assert.Multiple(() => {
+            Assert.Throws<InvalidCastException>(() => new AnyClosureAction(
+                AnyClosureAction.Invoker<Version>.Instance, static (Version _) => { }, context).Invoke(), "Action");
+            Assert.Throws<InvalidCastException>(() => new AnyClosureAction<int>(
+                AnyClosureAction<int>.Invoker<Version>.Instance, static (Version _, int _) => { }, context).Invoke(1), "Action with arg");
+            Assert.Throws<InvalidCastException>(() => new AnyClosureFunc<int>(
+                AnyClosureFunc<int>.Invoker<Version>.Instance, static (Version _) => 0, context).Invoke(), "Func");
+            Assert.Throws<InvalidCastException>(() => new AnyClosureFunc<int, int>(
+                AnyClosureFunc<int, int>.Invoker<Version>.Instance, static (Version _, int _) => 0, context).Invoke(1), "Func with arg");
+        });
+    }
 }

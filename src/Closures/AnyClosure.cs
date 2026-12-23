@@ -1,6 +1,4 @@
-﻿using System.Runtime.CompilerServices;
-
-namespace Closures;
+﻿namespace Closures;
 
 /// <summary>
 /// Creates closures whose context type is hidden and whose signature stays typed,
@@ -10,6 +8,13 @@ namespace Closures;
 /// A context that is an object, or a value type of up to 16 bytes without references,
 /// is stored without allocating. Any other value type, such as <c>(this, item)</c>,
 /// is boxed once, here. Invoking never allocates.
+/// <para>
+/// A closure is several words long and is not synchronized. Use a lock when one thread
+/// writes a field that another thread reads or invokes. Without one, the reader can get
+/// parts of two closures. Invoking that mix never passes an object of the wrong type: it
+/// throws, usually <see cref="InvalidCastException"/>, or runs a callback with a context
+/// that is not its own, which can be null or, for a small struct, a wrong value.
+/// </para>
 /// </remarks>
 public static class AnyClosure {
     /// <summary>Creates an <see cref="AnyClosureAction"/> that calls <paramref name="action"/> with <paramref name="context"/>.</summary>
@@ -28,15 +33,6 @@ public static class AnyClosure {
     public static AnyClosureFunc<TArg, TResult> Func<TContext, TArg, TResult>(TContext context, Func<TContext, TArg, TResult> func) =>
         new(AnyClosureFunc<TArg, TResult>.Invoker<TContext>.Instance, func, AnyContext.From(context));
 
-    /// <summary>Returns <paramref name="value"/> as <typeparamref name="T"/>, which the invoker knows it is.</summary>
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    internal static T As<T>(Delegate value) where T : Delegate =>
-#if NET
-        Unsafe.As<T>(value);
-#else
-        (T)value;
-#endif
-
     internal static InvalidOperationException NoDelegate(string type) =>
         new($"This {type} has no delegate to invoke: it is a default value, or was created with a null delegate.");
 }
@@ -49,6 +45,7 @@ public static class AnyClosure {
 /// Two closures are equal when their delegates are equal and their contexts have the
 /// same type and are equal by value. Invoking a default value, or one created with a null
 /// delegate, throws <see cref="InvalidOperationException"/>. A stored closure keeps its context alive.
+/// A field that one thread writes while another invokes it needs a lock; see <see cref="AnyClosure"/>.
 /// </remarks>
 public readonly struct AnyClosureAction : IEquatable<AnyClosureAction> {
     readonly Invoker? invoker;
@@ -83,7 +80,7 @@ public readonly struct AnyClosureAction : IEquatable<AnyClosureAction> {
 
     internal sealed class Invoker<TContext> : Invoker {
         public static readonly Invoker<TContext> Instance = new();
-        public override void Invoke(Delegate action, in AnyContext context) => AnyClosure.As<Action<TContext>>(action).Invoke(context.Get<TContext>());
+        public override void Invoke(Delegate action, in AnyContext context) => ((Action<TContext>)action).Invoke(context.Get<TContext>());
         public override bool ContextEquals(in AnyContext left, in AnyContext right) => left.ContextEquals<TContext>(right);
         public override int GetContextHashCode(in AnyContext context) => context.GetContextHashCode<TContext>();
     }
@@ -98,6 +95,7 @@ public readonly struct AnyClosureAction : IEquatable<AnyClosureAction> {
 /// Two closures are equal when their delegates are equal and their contexts have the
 /// same type and are equal by value. Invoking a default value, or one created with a null
 /// delegate, throws <see cref="InvalidOperationException"/>. A stored closure keeps its context alive.
+/// A field that one thread writes while another invokes it needs a lock; see <see cref="AnyClosure"/>.
 /// </remarks>
 public readonly struct AnyClosureAction<TArg> : IEquatable<AnyClosureAction<TArg>> {
     readonly Invoker? invoker;
@@ -132,7 +130,7 @@ public readonly struct AnyClosureAction<TArg> : IEquatable<AnyClosureAction<TArg
 
     internal sealed class Invoker<TContext> : Invoker {
         public static readonly Invoker<TContext> Instance = new();
-        public override void Invoke(Delegate action, in AnyContext context, TArg arg) => AnyClosure.As<Action<TContext, TArg>>(action).Invoke(context.Get<TContext>(), arg);
+        public override void Invoke(Delegate action, in AnyContext context, TArg arg) => ((Action<TContext, TArg>)action).Invoke(context.Get<TContext>(), arg);
         public override bool ContextEquals(in AnyContext left, in AnyContext right) => left.ContextEquals<TContext>(right);
         public override int GetContextHashCode(in AnyContext context) => context.GetContextHashCode<TContext>();
     }
@@ -147,6 +145,7 @@ public readonly struct AnyClosureAction<TArg> : IEquatable<AnyClosureAction<TArg
 /// Two closures are equal when their delegates are equal and their contexts have the
 /// same type and are equal by value. Invoking a default value, or one created with a null
 /// delegate, throws <see cref="InvalidOperationException"/>. A stored closure keeps its context alive.
+/// A field that one thread writes while another invokes it needs a lock; see <see cref="AnyClosure"/>.
 /// </remarks>
 public readonly struct AnyClosureFunc<TResult> : IEquatable<AnyClosureFunc<TResult>> {
     readonly Invoker? invoker;
@@ -181,7 +180,7 @@ public readonly struct AnyClosureFunc<TResult> : IEquatable<AnyClosureFunc<TResu
 
     internal sealed class Invoker<TContext> : Invoker {
         public static readonly Invoker<TContext> Instance = new();
-        public override TResult Invoke(Delegate func, in AnyContext context) => AnyClosure.As<Func<TContext, TResult>>(func).Invoke(context.Get<TContext>());
+        public override TResult Invoke(Delegate func, in AnyContext context) => ((Func<TContext, TResult>)func).Invoke(context.Get<TContext>());
         public override bool ContextEquals(in AnyContext left, in AnyContext right) => left.ContextEquals<TContext>(right);
         public override int GetContextHashCode(in AnyContext context) => context.GetContextHashCode<TContext>();
     }
@@ -197,6 +196,7 @@ public readonly struct AnyClosureFunc<TResult> : IEquatable<AnyClosureFunc<TResu
 /// Two closures are equal when their delegates are equal and their contexts have the
 /// same type and are equal by value. Invoking a default value, or one created with a null
 /// delegate, throws <see cref="InvalidOperationException"/>. A stored closure keeps its context alive.
+/// A field that one thread writes while another invokes it needs a lock; see <see cref="AnyClosure"/>.
 /// </remarks>
 public readonly struct AnyClosureFunc<TArg, TResult> : IEquatable<AnyClosureFunc<TArg, TResult>> {
     readonly Invoker? invoker;
@@ -231,7 +231,7 @@ public readonly struct AnyClosureFunc<TArg, TResult> : IEquatable<AnyClosureFunc
 
     internal sealed class Invoker<TContext> : Invoker {
         public static readonly Invoker<TContext> Instance = new();
-        public override TResult Invoke(Delegate func, in AnyContext context, TArg arg) => AnyClosure.As<Func<TContext, TArg, TResult>>(func).Invoke(context.Get<TContext>(), arg);
+        public override TResult Invoke(Delegate func, in AnyContext context, TArg arg) => ((Func<TContext, TArg, TResult>)func).Invoke(context.Get<TContext>(), arg);
         public override bool ContextEquals(in AnyContext left, in AnyContext right) => left.ContextEquals<TContext>(right);
         public override int GetContextHashCode(in AnyContext context) => context.GetContextHashCode<TContext>();
     }
