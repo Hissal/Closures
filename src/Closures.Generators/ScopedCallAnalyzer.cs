@@ -66,8 +66,10 @@ internal static class ScopedCallAnalyzer {
                 reason ??= problem;
                 continue;
             }
-            if (!HasTwin(method, parameters, methods)) parameters = CallerInfo.AddTo(parameters, method, model.Compilation, cancellation);
-            overloads.Add(SourceWriter.Write(method, parameters, NamespaceOf(invocation, model, cancellation)));
+            string callNamespace = NamespaceOf(invocation, model, cancellation);
+            var overload = SourceWriter.Write(method, parameters, callNamespace);
+            var widened = CallerInfo.AddTo(parameters, method, model.Compilation, cancellation);
+            overloads.Add(widened == parameters ? overload : SourceWriter.Write(method, widened, callNamespace) with { Narrow = overload });
         }
 
         return overloads.Count > 0
@@ -87,7 +89,7 @@ internal static class ScopedCallAnalyzer {
 
     /// <summary>
     /// True when an argument other than <c>closure.Scoped()</c> itself has a <c>Scoped</c> value,
-    /// and no overload written by hand takes it there.
+    /// and no overload written by hand takes it there, itself or as something it converts to.
     /// </summary>
     public static bool HasMisplacedScoped(
         SeparatedSyntaxList<ArgumentSyntax> arguments, ImmutableArray<IMethodSymbol> methods, SemanticModel model, CancellationToken cancellation) {
@@ -100,8 +102,8 @@ internal static class ScopedCallAnalyzer {
         bool IsTaken(IMethodSymbol method, int index, ITypeSymbol type) =>
             method.ContainingType?.Name != ScopedOverloadGenerator.OverloadsClass
             && ParametersOf(method, arguments) is { } parameters
-            && IsScoped(parameters[index].Type)
-            && (method.IsGenericMethod || SourceWriter.Id(parameters[index].Type) == SourceWriter.Id(type));
+            && (model.Compilation.ClassifyConversion(type, parameters[index].Type).IsImplicit
+                || (method.IsGenericMethod && IsScoped(parameters[index].Type)));
     }
 
     /// <summary>
@@ -114,18 +116,6 @@ internal static class ScopedCallAnalyzer {
         SwitchExpressionSyntax choice => choice.Arms.Select(arm => FindScopedType(arm.Expression, model, cancellation)).FirstOrDefault(static found => found is not null),
         _ => model.GetTypeInfo(expression, cancellation).Type is { } type && IsScoped(type) ? type : null,
     };
-
-    /// <summary>
-    /// True when another overload differs only in delegate types the closure fits as well. With
-    /// all their optional parameters, the two would get equal signatures.
-    /// </summary>
-    static bool HasTwin(IMethodSymbol method, ImmutableArray<PassedParameter> passed, ImmutableArray<IMethodSymbol> methods) =>
-        methods.Any(other => !SymbolEqualityComparer.Default.Equals(other, method)
-            && other.Parameters.Length == method.Parameters.Length
-            && SourceWriter.Id(SourceWriter.ReceiverType(other)) == SourceWriter.Id(SourceWriter.ReceiverType(method))
-            && other.Parameters.All(parameter => passed.FirstOrDefault(given => given.Parameter.Ordinal == parameter.Ordinal)?.Scoped is { } closure
-                ? Accepts(parameter.Type, closure)
-                : SourceWriter.Id(parameter.Type) == SourceWriter.Id(method.Parameters[parameter.Ordinal].Type)));
 
     /// <summary>
     /// True when the type of a <c>closure.Scoped()</c> argument is unknown, but it starts from

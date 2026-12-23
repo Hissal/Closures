@@ -79,7 +79,7 @@ internal static class SourceWriter {
 
         string signature = $"{Id(ReceiverType(method))}.{method.Name}({string.Join(",", parameters.Select(static passed =>
             (passed.Scoped is { } scoped ? "scoped " + scoped.Closure.Name + " " + Id(scoped.Arg) + " " + Id(scoped.Result) : (passed.Parameter.RefKind == RefKind.None ? "" : "ref ") + Id(passed.Parameter.Type))))})";
-        return new Overload(callNamespace, signature, source.Replace("\r\n", "\n"), new EquatableArray<Box>(boxes.ToImmutable()));
+        return new Overload(callNamespace, (method.ReducedFrom ?? method).OriginalDefinition.GetDocumentationCommentId() ?? "", signature, source.Replace("\r\n", "\n"), new EquatableArray<Box>(boxes.ToImmutable()));
     }
 
     /// <summary>Writes a pooled box whose delegate has exactly the type the method takes.</summary>

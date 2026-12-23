@@ -156,14 +156,38 @@ public class ScopedOverloadGeneratorTest {
         Assert.That(RunUse(output), Is.EqualTo("dynamicdynamic"));
     }
 
-    [Test]
-    public void OverloadsThatWouldGetEqualSignatures_BothWork() {
+    // With all their optional parameters, overloads for two methods can get equal signatures.
+
+    [TestCase("public string M(Action<int> a, int x = 1, [CallerMemberName] string caller = \"\") => \"x\" + x; public string M(D a, int y = 2, [CallerMemberName] string user = \"\") => user + y;", "a.M(" + IntAction + ", x: 3) + a.M(" + IntAction + ", user: \"b\")",
+        "x3b2", TestName = "Equal signatures, other delegate type")]
+    [TestCase("public string M(Action<int> a, int x = 1, [CallerMemberName] string caller = \"\", params object[] rest) => \"x\" + x; public string M(Action<int> a, int y = 2, string label = \"\", bool flag = false) => label + y;", "a.M(" + IntAction + ", x: 1) + a.M(" + IntAction + ", y: 3, label: \"B\")",
+        "x1B3", TestName = "Equal signatures, one with params")]
+    [TestCase("public string M(Action<int> a, int x = 1, [CallerMemberName] string c = \"\") => \"x\" + x; public string M(D a, int y = 2, string z = \"\", int w = 0) => z + y;", "a.M(" + IntAction + ", x: 3) + a.M(" + IntAction + ", y: 1, z: \"b\")",
+        "x3b1", TestName = "Equal signatures, different lengths")]
+    [TestCase("public string M(Action<int> a, int x = 1, [CallerMemberName] string c = \"\") => \"x\" + x + c; public string M(D a, int y = 2, string z = \"\", int w = 0) => z + y;", "a.M(" + IntAction + ", x: 3)",
+        "x3Use", TestName = "Possible collision that no call causes")]
+    [TestCase("public string M(Action<int> a, [CallerMemberName] string caller = \"\") => caller; public string M<T>(Action<T> a, [CallerMemberName] string caller = \"\") => \"generic\";", "a.M(" + IntAction + ")",
+        "Use", TestName = "Generic overload beside it")]
+    [TestCase("public string M(Action<int> a, int value = 0, [CallerMemberName] string caller = \"\") => caller; public string M(Action<int> a, ref int value, [CallerMemberName] string caller = \"\") => \"ref\" + caller;", "a.M(" + IntAction + ") + a.M(" + IntAction + ", ref i)",
+        "UserefUse", TestName = "Overloads that differ in ref")]
+    [TestCase("public string M(Action<int> a, int x, [CallerMemberName] string c = \"\") => \"x\" + x; public string M(D a, int y, string z) => z + y; public string M(Action<int> a, [CallerLineNumber] int l = 0) => \"l\";", "a.M(" + IntAction + ") + a.M(" + IntAction + ", x: 3) + a.M(" + IntAction + ", y: 1, z: \"b\")",
+        "lx3b1", TestName = "Equal signatures again after the first are resolved")]
+    public void OverloadsBesideEachOther_EachReachTheirMethod(string methods, string calls, string expected) {
         var (output, fromGenerator) = Run(Compile(CallerInfoUsings
-            + "delegate void D(int i); class A { public string M(Action<int> a, int x = 1, [CallerMemberName] string caller = \"\") => \"x\" + x; public string M(D a, int y = 2, [CallerMemberName] string user = \"\") => user + y; } "
-            + "public class C { public static string Use() { var a = new A(); return a.M(" + IntAction + ", x: 3) + a.M(" + IntAction + ", user: \"b\"); } }"));
+            + "delegate void D(int i); class A { " + methods + " } public class C { public static string Use() { var a = new A(); int i = 0; _ = i; return " + calls + "; } }"));
 
         Assert.That(fromGenerator, Is.Empty);
-        Assert.That(RunUse(output), Is.EqualTo("x3b2"));
+        Assert.That(RunUse(output), Is.EqualTo(expected));
+    }
+
+    [Test]
+    public void ReceiversDifferingOnlyInTupleNames_KeepCallerInfo() {
+        var (output, fromGenerator) = Run(Compile(CallerInfoUsings
+            + "class A<T> { public string M(Action<int> a, [CallerMemberName] string m = \"\") => m; } "
+            + "public class C { public static string Use() => new A<(int a, int b)>().M(" + IntAction + ") + new A<(int x, int y)>().M(" + IntAction + "); }"));
+
+        Assert.That(fromGenerator, Is.Empty);
+        Assert.That(RunUse(output), Is.EqualTo("UseUse"));
     }
 
     [TestCase("class A { public string M(Action<int> a, int __self, string __box0, int TContext0) => __self + __box0 + TContext0; } public class C { public static string Use() => new A().M(" + IntAction + ", 1, \"x\", 2); }",

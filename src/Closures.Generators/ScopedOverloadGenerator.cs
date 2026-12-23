@@ -44,7 +44,7 @@ public sealed class ScopedOverloadGenerator : IIncrementalGenerator {
         var overloads = calls
             .SelectMany(static (call, _) => call.Overloads.Items)
             .Collect()
-            .Select(static (all, _) => new EquatableArray<Overload>(Distinct(all)))
+            .Select(static (all, _) => new EquatableArray<Overload>(Distinct(ResolveCollisions(all))))
             .WithTrackingName(OverloadsStep);
 
         context.RegisterSourceOutput(overloads, static (output, all) => {
@@ -53,10 +53,28 @@ public sealed class ScopedOverloadGenerator : IIncrementalGenerator {
         });
     }
 
+    /// <summary>
+    /// Gives up the added parameters where overloads for different methods would otherwise have
+    /// the same signature, as only one of them could be written. A narrow overload can collide
+    /// in turn, so this repeats until nothing changes.
+    /// </summary>
+    static ImmutableArray<Overload> ResolveCollisions(ImmutableArray<Overload> overloads) {
+        while (true) {
+            var resolved = overloads
+                .GroupBy(static overload => (overload.Namespace, overload.Signature))
+                .SelectMany(static group => group.Select(static overload => overload.Method).Distinct().Skip(1).Any()
+                    ? group.Select(static overload => overload.Narrow ?? overload)
+                    : group)
+                .ToImmutableArray();
+            if (resolved.All(static overload => overload.Narrow is null) || resolved.SequenceEqual(overloads)) return resolved;
+            overloads = resolved;
+        }
+    }
+
     static ImmutableArray<Overload> Distinct(ImmutableArray<Overload> overloads) =>
         overloads
             .GroupBy(static overload => (overload.Namespace, overload.Signature))
-            .Select(static group => group.First())
+            .Select(static group => group.First() with { Narrow = null }) // Not written, so it must not cause a rewrite.
             .OrderBy(static overload => overload.Namespace, StringComparer.Ordinal)
             .ThenBy(static overload => overload.Signature, StringComparer.Ordinal)
             .ToImmutableArray();

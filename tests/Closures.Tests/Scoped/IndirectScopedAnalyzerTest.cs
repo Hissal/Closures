@@ -107,6 +107,7 @@ public class IndirectScopedAnalyzerTest {
     [TestCase("class C { void Use(List<int> l, bool b) { l.ForEach(b ? " + IntAction + " : " + IntAction + "); l.ForEach(" + IntAction + "); } }", TestName = "Conditional, overload generated for a direct call")]
     [TestCase("class C { void M(Scoped<ClosureAction<int, int>> a) { } void M(Action<int> a) { } void Use(bool b) { var s = " + IntAction + "; M(s); M(b ? s : " + IntAction + "); _ = nameof(s); } }", TestName = "Variable, overload written by hand")]
     [TestCase("class A { public A(Scoped<ClosureAction<int, int>> a) { } } class C { void Use() { var s = " + IntAction + "; new A(s); } }", TestName = "Variable, constructor written by hand")]
+    [TestCase("readonly ref struct SafeCallback { public static implicit operator SafeCallback(Scoped<ClosureAction<int, int>> s) => default; } class A { public void M(SafeCallback safe, Action<int> action) { } } class C { void Use(A a) { var s = " + IntAction + "; a.M(s, " + IntAction + "); } }", TestName = "Variable, parameter that converts from Scoped")]
     public async Task IndirectScopedThatBinds_IsNotReported(string source) => Assert.That(await Report(source), Is.Empty);
 
     [TestCase("class C { void M(Scoped<ClosureAction<int, int>> a, int i) { } void Use() { var s = " + IntAction + "; M(s, \"\"); } }", TestName = "Other argument wrong, overload written by hand")]

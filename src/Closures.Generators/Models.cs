@@ -11,10 +11,15 @@ namespace Closures.Generators;
 internal sealed record ScopedCall(EquatableArray<Overload> Overloads, Problem? Problem);
 
 /// <param name="Namespace">Namespace of the call; empty for the global namespace.</param>
+/// <param name="Method">Identifies the method it calls.</param>
 /// <param name="Signature">Identifies the overload within its namespace.</param>
 /// <param name="Source">The method declaration.</param>
 /// <param name="Boxes">The box types the method uses.</param>
-internal sealed record Overload(string Namespace, string Signature, string Source, EquatableArray<Box> Boxes);
+/// <param name="Narrow">
+/// For an overload with parameters the call did not pass, the one without them. It takes over
+/// when overloads for two methods get the same signature.
+/// </param>
+internal sealed record Overload(string Namespace, string Method, string Signature, string Source, EquatableArray<Box> Boxes, Overload? Narrow = null);
 
 /// <param name="Name">The type name, which also identifies the box.</param>
 /// <param name="Source">The type declaration.</param>
