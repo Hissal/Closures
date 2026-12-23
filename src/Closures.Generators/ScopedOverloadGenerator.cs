@@ -36,9 +36,10 @@ public sealed class ScopedOverloadGenerator : IIncrementalGenerator {
             .Select(static (call, _) => call!);
 
         context.RegisterSourceOutput(
-            calls.Where(static call => call.Problem is not null),
-            static (output, call) => output.ReportDiagnostic(
-                Diagnostic.Create(s_unsupportedCall, call.Problem!.Location, call.Problem.Reason)));
+            // Distinct, as a call that uses two variables is found through each of them.
+            calls.SelectMany(static (call, _) => call.Problems.Items).Collect().SelectMany(static (all, _) => all.Distinct()),
+            static (output, problem) => output.ReportDiagnostic(
+                Diagnostic.Create(s_unsupportedCall, problem.Location, problem.Reason)));
 
         var overloads = calls
             .SelectMany(static (call, _) => call.Overloads.Items)

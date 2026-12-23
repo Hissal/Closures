@@ -12,6 +12,7 @@ namespace ClosureTests;
 [TestOf(typeof(ScopedOverloadGenerator))]
 public class ScopedOverloadGeneratorTest {
     static readonly CSharpParseOptions s_parseOptions = new(LanguageVersion.CSharp9);
+    static readonly CSharpParseOptions s_latest = new(LanguageVersion.Latest);
 
     static readonly ImmutableArray<MetadataReference> s_references = [
         .. ((string)AppContext.GetData("TRUSTED_PLATFORM_ASSEMBLIES")!).Split(Path.PathSeparator)
@@ -20,9 +21,11 @@ public class ScopedOverloadGeneratorTest {
             .Select(path => MetadataReference.CreateFromFile(path)),
     ];
 
-    internal static CSharpCompilation Compile(string source, string name = "App", params MetadataReference[] more) => CSharpCompilation.Create(
+    internal static CSharpCompilation Compile(string source, string name = "App", params MetadataReference[] more) => Compile(source, s_parseOptions, name, more);
+
+    static CSharpCompilation Compile(string source, CSharpParseOptions parseOptions, string name = "App", params MetadataReference[] more) => CSharpCompilation.Create(
         name,
-        [CSharpSyntaxTree.ParseText("using System; using System.Collections.Generic; using Closures;\n" + source, s_parseOptions, path: "App.cs")],
+        [CSharpSyntaxTree.ParseText("using System; using System.Collections.Generic; using Closures;\n" + source, parseOptions, path: "App.cs")],
         s_references.AddRange(more),
         new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary, nullableContextOptions: NullableContextOptions.Enable));
 
@@ -60,6 +63,10 @@ public class ScopedOverloadGeneratorTest {
     [TestCase("class C { class Private { } void Use(List<int> l) => l.ForEach(Closure.Action(new Private(), static (Private c, int arg) => { }).Scoped()); }", TestName = "Private context type")]
     [TestCase("class A { public void M(Action<string?> a) { } } class C { void Use(A a) => a.M(Closure.Action(1, static (int c, string? s) => { }).Scoped()); }", TestName = "Nullable argument")]
     [TestCase("class C { void M(Scoped<ClosureAction<int, int>> a) { } void M(Action<int> a) { } void Use() => M(" + IntAction + "); }", TestName = "Overload written by hand")]
+    [TestCase("class C { void Use(List<int> l) => l.ForEach(((" + IntAction + "))); }", TestName = "Parenthesised")]
+    [TestCase("class C { void M(Scoped<ClosureAction<int, int>> a) { } void M(Action<int> a) { } void Use(bool b) { var s = " + IntAction + "; M(s); M(b ? s : " + IntAction + "); _ = nameof(s); } }", TestName = "Overload written by hand, given a variable or a conditional")]
+    [TestCase("class A { public A(Scoped<ClosureAction<int, int>> a) { } } class C { void Use() { new A(" + IntAction + "); var s = " + IntAction + "; new A(s); } }", TestName = "Constructor written by hand")]
+    [TestCase("class A { public void M(Scoped<ClosureAction<int, int>> s, Action<int> a) { } } class C { void Use(A a) { var s = " + IntAction + "; a.M(s, " + IntAction + "); } }", TestName = "Variable for a parameter that takes Scoped")]
     public void SupportedCall_Compiles(string source) => AssertCompiles(source);
 
     [Test]
@@ -181,8 +188,6 @@ public class ScopedOverloadGeneratorTest {
             new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary, nullableContextOptions: NullableContextOptions.Enable));
     }
 
-    static readonly CSharpParseOptions s_latest = new(LanguageVersion.Latest);
-
     [TestCase(DescribeMethod + DescribeUse, "Use:1 + 2", TestName = "Attribute names a parameter")]
     [TestCase("static class E { public static string M(this int self, Action<int> a, [CallerArgumentExpression(\"self\")] string text = \"\") => text; } public class C { public static string Use() => DateTime.MinValue.Day.M(" + IntAction + "); }",
         "DateTime.MinValue.Day", TestName = "Attribute names the receiver of an extension method")]
@@ -229,6 +234,14 @@ public class ScopedOverloadGeneratorTest {
     [TestCase("class A { public A(Action<int> a) { } } class C { A Use() => new A(" + IntAction + "); }", "constructor", TestName = "Constructor")]
     [TestCase("class A { public void M(Action<string> a) { } } class C { void Use(A a) => a.M(" + IntAction + "); }", "no method with this name", TestName = "Other delegate signature")]
     [TestCase("class C { void Use(List<int> l) => l.RemoveAll(Closure.Func(1, static (c, n) => n == c).Scoped()); }", "cannot be inferred", TestName = "Closure type not inferred")]
+    [TestCase("class A { public void M(Action<int> a, Action<int>? b = null) { } } class C { void Use(A a, bool b) { var s = " + IntAction + "; a.M(s); } }", "write closure.Scoped() directly as the argument", TestName = "Variable")]
+    [TestCase("class A { public void M(Action<int> a, Action<int>? b = null) { } } class C { void Use(A a, bool b) { var s = " + IntAction + "; a.M((s)); } }", "write closure.Scoped() directly as the argument", TestName = "Variable, parenthesised")]
+    [TestCase("class A { public void M(Action<int> a, Action<int>? b = null) { } } class C { void Use(A a, bool b) { Scoped<ClosureAction<int, int>> s = b ? " + IntAction + " : " + IntAction + "; if (b) { a.M(s); } } }", "write closure.Scoped() directly as the argument", TestName = "Variable with a declared type")]
+    [TestCase("class A { public void M(Action<int> a, Action<int>? b = null) { } } class C { void Use(A a, bool b) { a.M(b ? " + IntAction + " : " + IntAction + "); } }", "write closure.Scoped() directly as the argument", TestName = "Conditional")]
+    [TestCase("class A { public void M(Action<int> a, Action<int>? b = null) { } } class C { void Use(A a, bool b) { a.M(b switch { true => " + IntAction + ", false => " + IntAction + " }); } }", "write closure.Scoped() directly as the argument", TestName = "Switch expression")]
+    [TestCase("class A { public void M(Action<int> a, Action<int>? b = null) { } } class C { void Use(A a, bool b) { var s = " + IntAction + "; var t = " + IntAction + "; a.M(b ? s : t); } }", "write closure.Scoped() directly as the argument", TestName = "Conditional between variables")]
+    [TestCase("class A { public void M(Action<int> a, Action<int>? b = null) { } } class C { void Use(A a, bool b) { var s = " + IntAction + "; a.M(s, " + IntAction + "); } }", "write closure.Scoped() directly as the argument", TestName = "Variable beside a direct closure")]
+    [TestCase("class A { public A(Action<int> a) { } } class C { void Use() { var s = " + IntAction + "; new A(s); } }", "constructor", TestName = "Variable given to a constructor")]
     public void UnsupportedCall_IsReported_AndNamesUseScoped(string source, string reason) {
         var (output, fromGenerator) = Run(Compile(source));
 
@@ -240,9 +253,53 @@ public class ScopedOverloadGeneratorTest {
     }
 
     [Test]
-    public void ScopedFromAnotherLibrary_IsIgnored() {
+    public void OverloadWrittenByHand_WithAnotherArgumentWrong_LeavesTheErrorToTheCompiler() {
         var (output, fromGenerator) = Run(Compile(
-            "class X { public int Scoped() => 1; } class A { public void M(int i) { } } class C { void Use(A a, X x) => a.M(x.Scoped()); }"));
+            "class C { void M(Scoped<ClosureAction<int, int>> a, int i) { } void Use() { var s = " + IntAction + "; M(s, \"\"); } }"));
+
+        Assert.That(fromGenerator, Is.Empty);
+        Assert.That(output.GetDiagnostics().Where(diagnostic => diagnostic.Severity >= DiagnosticSeverity.Warning).Select(diagnostic => diagnostic.Id),
+            Is.EqualTo(new[] { "CS1503" }));
+    }
+
+    [Test]
+    public void VariableGivenToSeveralCalls_IsReportedForEach() {
+        var (_, fromGenerator) = Run(Compile("class C { void Use(List<int> l) {\nvar s = " + IntAction + ";\nl.ForEach(s);\nl.ForEach(s); } }"));
+
+        Assert.That(fromGenerator.Select(diagnostic => (diagnostic.Id, diagnostic.Location.GetLineSpan().StartLinePosition.Line)),
+            Is.EqualTo(new[] { ("CLOSURES001", 3), ("CLOSURES001", 4) }));
+    }
+
+    // The generated code is in another file, where it cannot name these types.
+
+    [TestCase("file class A { public void M(Action<int> a) { } } file class C { void Use(A a) => a.M(" + IntAction + "); }", "'A'", TestName = "File-local receiver")]
+    [TestCase("file delegate void D(int i); file class A { public class B { public void M(D d) { } } } file class C { void Use(A.B a) => a.M(" + IntAction + "); }", "'D'", TestName = "File-local delegate")]
+    [TestCase("file struct F { } file class C { void Use(List<F> l) => l.ForEach(Closure.Action(1, static (int c, F f) => { }).Scoped()); }", "'F'", TestName = "File-local type argument")]
+    [TestCase("file class A { public class B { public void M(Action<int> a) { } } } file class C { void Use(A.B a) => a.M(" + IntAction + "); }", "'A'", TestName = "Type inside a file-local type")]
+    public void FileLocalType_IsReported(string source, string type) {
+        var (output, fromGenerator) = Run(Compile(source, s_latest));
+
+        Assert.That(fromGenerator.Select(diagnostic => diagnostic.Id), Is.EqualTo(new[] { "CLOSURES001" }));
+        Assert.That(fromGenerator[0].GetMessage(), Does.Contain("its signature uses the file-local type " + type));
+        Assert.That(output.SyntaxTrees.Count(), Is.EqualTo(1), "Nothing should be generated.");
+    }
+
+    [Test]
+    public void FileLocalContextType_Works() {
+        var (output, fromGenerator) = Run(Compile(
+            "file class F { } class C { void Use(List<int> l) => l.ForEach(Closure.Action(new F(), static (F f, int i) => { }).Scoped()); }", s_latest));
+
+        Assert.That(fromGenerator, Is.Empty);
+        Assert.That(output.GetDiagnostics().Where(diagnostic => diagnostic.Severity >= DiagnosticSeverity.Warning), Is.Empty);
+    }
+
+    [TestCase("a.M(x.Scoped());")]
+    [TestCase("a.M((x.Scoped()));")]
+    [TestCase("a.M(x.Scoped() == 1 ? x.Scoped() : \"\");")]
+    [TestCase("var s = x.Scoped(); a.M(s); a.M(\"\", s);")]
+    public void ScopedFromAnotherLibrary_IsIgnored(string use) {
+        var (output, fromGenerator) = Run(Compile(
+            "class X { public int Scoped() => 1; } class A { public void M(int i) { } } class C { void Use(A a, X x) { " + use + " } }"));
 
         Assert.That(fromGenerator, Is.Empty);
         Assert.That(output.SyntaxTrees.Count(), Is.EqualTo(1));

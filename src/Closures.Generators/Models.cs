@@ -7,8 +7,8 @@ namespace Closures.Generators;
 // What the pipeline passes between steps. Only strings and spans, no symbols or syntax, so
 // equal results compare equal and an unrelated edit does not regenerate the output.
 
-/// <summary>The outcome for one call: overloads to add, or the reason there are none.</summary>
-internal sealed record ScopedCall(EquatableArray<Overload> Overloads, Problem? Problem);
+/// <summary>The outcome for one candidate: overloads to add, or calls that cannot get one.</summary>
+internal sealed record ScopedCall(EquatableArray<Overload> Overloads, EquatableArray<Problem> Problems);
 
 /// <param name="Namespace">Namespace of the call; empty for the global namespace.</param>
 /// <param name="Signature">Identifies the overload within its namespace.</param>
