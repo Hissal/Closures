@@ -50,9 +50,12 @@ public class CallbackBenchmarks {
     public int ClosureFuncOnce() =>
         Call(Closure.Func(value, static context => context + 1).Once());
 
+// Closures.Anonymous is obsolete, and covered until it is removed in 2.0.
+#pragma warning disable CS0618
     [Benchmark]
     public int AnonymousClosureFunc() =>
         Call(AnonymousClosure.Func(value, static (int context) => context + 1));
+#pragma warning restore CS0618
 
     [Benchmark]
     public int AnyClosureFunc() => Call(AnyClosure.Func(value, static context => context + 1));
@@ -72,8 +75,10 @@ public class CallbackBenchmarks {
     [MethodImpl(MethodImplOptions.NoInlining)]
     static int Call<TContext>(ClosureFunc<TContext, int> closure) => closure.Invoke();
 
+#pragma warning disable CS0618
     [MethodImpl(MethodImplOptions.NoInlining)]
     static int Call(AnonymousClosureFunc<int> closure) => closure.Invoke();
+#pragma warning restore CS0618
 
     [MethodImpl(MethodImplOptions.NoInlining)]
     static int Call(AnyClosureFunc<int> closure) => closure.Invoke();

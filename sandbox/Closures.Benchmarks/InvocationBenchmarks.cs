@@ -26,9 +26,12 @@ public class InvocationBenchmarks {
     ClosureFunc<int, int> closureFunc;
     Func<int> closureFuncToFunc = null!;
     MutatingClosureFunc<int, int> mutatingClosureFunc;
+// Closures.Anonymous is obsolete, and covered until it is removed in 2.0.
+#pragma warning disable CS0618
     AnonymousClosureFunc<int> anonymousClosureFunc;
     AnonymousClosureFunc<int> anonymousMutatingClosureFunc;
     AnonymousClosureFunc<int> anonymousMutatingClosureFuncStructContext;
+#pragma warning restore CS0618
     AnyClosureFunc<int> anyClosureFunc;
     AnyClosureFunc<int> anyClosureFuncStructContext;
     AnyClosureFunc<int> anyClosureFuncBoxedContext;
@@ -40,6 +43,7 @@ public class InvocationBenchmarks {
         closureFunc = Closure.Func(100, static context => context + 1);
         closureFuncToFunc = closureFunc.ToFunc();
         mutatingClosureFunc = MutatingClosure.Func(0, static (ref int context) => ++context);
+#pragma warning disable CS0618
         anonymousClosureFunc = AnonymousClosure.Func(100, static (int context) => context + 1);
         anonymousMutatingClosureFunc = AnonymousClosure.Func(0, static (ref int context) => ++context);
         anonymousMutatingClosureFuncStructContext = AnonymousClosure.Func(new Point(0, 0),
@@ -47,6 +51,7 @@ public class InvocationBenchmarks {
                 context = context with { X = context.X + 1 };
                 return context.X;
             });
+#pragma warning restore CS0618
         anyClosureFunc = AnyClosure.Func(100, static context => context + 1);
         anyClosureFuncStructContext = AnyClosure.Func(new Point(100, 0), static context => context.X + 1);
         anyClosureFuncBoxedContext = AnyClosure.Func((name: "boxed", value: 100), static context => context.value + 1);

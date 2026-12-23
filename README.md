@@ -53,7 +53,7 @@ method that only takes a plain delegate; see [Converting to Delegates](#converti
 `ClosureFuncOnce` takes about as long as the lambda; what it saves is the allocation.
 
 Calling a closure that already exists costs about as much as calling a
-delegate. The saving is in creating it. Anonymous closures avoid the
+delegate. The saving is in creating it. Anonymous closures (obsolete) avoid the
 allocation for primitive and reference contexts, but they look up their
 invoker at run time and are slower than the lambda they replace.
 
@@ -288,6 +288,23 @@ instead. Measured with BenchmarkDotNet 0.15.8 on .NET 10.0.16, Linux x64,
 4 vCPU virtual machine; the timer rows are the mean of five launches.
 
 ### Anonymous closures
+
+> [!WARNING]
+> Everything in `Closures.Anonymous` is obsolete and will be removed in 2.0.
+> Using it gives compiler warning CS0618. Use [`AnyClosure`](#anyclosure) or a
+> typed closure instead:
+
+| Obsolete | Replacement |
+|---|---|
+| `AnonymousClosureAction`, `AnonymousClosureAction<TArg>` | `AnyClosureAction`, `AnyClosureAction<TArg>` |
+| `AnonymousClosureFunc<TReturn>`, `AnonymousClosureFunc<TArg, TReturn>` | `AnyClosureFunc<TResult>`, `AnyClosureFunc<TArg, TResult>` |
+| `AnonymousClosure`, `IAnonymousClosure` | The `AnyClosure` type with the right signature |
+| Delegates that take their argument by `ref` | A typed closure such as `ClosureRefAction<TContext, TArg>`; `AnyClosure` does not take them |
+| `MutatingBehaviour`, mutating contexts | A mutating typed closure, or an object as the context |
+| `AsAnonymous`, `AsAnonymousAction`, `AsAnonymousFunc` | `AnyClosure.Action` or `AnyClosure.Func` |
+| `AsClosureAction` and the other conversions back | None. Keep the typed closure |
+| `TryInvoke`, `Result`, `Result<T>`, `ExceptionHandlingPolicy` | None needed. The compiler checks the signature; use `try`/`catch` for the delegate's own exceptions |
+| `AnonymousValue`, `AnonymousInvokers`, `AnonymousClosureUtil` | None |
 
 Anonymous closures provide a type-erased, flexible way to store and invoke closures (delegates with captured context) without knowing the exact context or delegate type at compile time. They are useful when you need to work with closures in a generic or dynamic fashion, such as storing heterogeneous closures in collections, passing them through APIs, or bridging between different closure types.
 
@@ -684,15 +701,18 @@ Below is a summary of the different closure types:
 - `AnyClosureFunc<TArg, TResult>`: Hides the type of its context and invokes a function with it and an argument, returning `TResult`.
 
 ### Anonymous Closures
+Obsolete, and removed in 2.0. Use the [AnyClosure](#anyclosure) types or a typed closure
+instead; see [Anonymous closures](#anonymous-closures) for what replaces each type.
+
 - `AnonymousClosure`: Represents an anonymous closure that can be used with any delegate type.
 <br><br>
-- `AnonymousCLosureAction`: Represents an anonymous closure that can be used with a delegate without a return type.
+- `AnonymousClosureAction`: Represents an anonymous closure that can be used with a delegate without a return type.
 <br><br>
-- `AnonymousCLosureAction<TArg>`: Represents an anonymous closure that can be used with a delegate that has an argument without a return type.
+- `AnonymousClosureAction<TArg>`: Represents an anonymous closure that can be used with a delegate that has an argument without a return type.
 <br><br>
 - `AnonymousClosureFunc<TReturn>`: Represents an anonymous closure that can be used with a delegate with a return type.
 <br><br>
-- `AnonymousCLosureFunc<TArg, TReturn>`: Represents an anonymous closure that can be used with a delegate that has an argument with a return type.
+- `AnonymousClosureFunc<TArg, TReturn>`: Represents an anonymous closure that can be used with a delegate that has an argument with a return type.
 
 
 ### Custom Closure
