@@ -1,5 +1,26 @@
 # Changelog
 
+## [1.3.0](https://github.com/Hissal/Closures/compare/1.2.1...1.3.0) (2026-12-23)
+
+
+### Features
+
+* add AnyClosure, a closure that hides its context type ([#43](https://github.com/Hissal/Closures/issues/43)) ([d3f06a2](https://github.com/Hissal/Closures/commit/d3f06a27bd08e58b472067dee57e3226009d1198))
+* mark Closures.Anonymous obsolete ([#47](https://github.com/Hissal/Closures/issues/47)) ([88df9ab](https://github.com/Hissal/Closures/commit/88df9ab4e1c4341c779175e4e0271dd813a01630))
+* warn when a lent delegate is probably called too late ([28c7890](https://github.com/Hissal/Closures/commit/28c78907464a6acfe88166b99518dbc60105d08d))
+
+
+### Bug Fixes
+
+* explain more Scoped calls that cannot compile ([28c7890](https://github.com/Hissal/Closures/commit/28c78907464a6acfe88166b99518dbc60105d08d))
+* keep AnyClosure type-safe in a data race ([#49](https://github.com/Hissal/Closures/issues/49)) ([e7606f7](https://github.com/Hissal/Closures/commit/e7606f7c296ad59362bd2624690efb336339dfac))
+* keep caller info when a method is called with Scoped ([28c7890](https://github.com/Hissal/Closures/commit/28c78907464a6acfe88166b99518dbc60105d08d))
+
+
+### Documentation
+
+* update the AnyClosure timings in the README ([#50](https://github.com/Hissal/Closures/issues/50)) ([834a6de](https://github.com/Hissal/Closures/commit/834a6decf8a941e19881c33084351d7b4495c215))
+
 ## [1.2.1](https://github.com/Hissal/Closures/compare/1.2.0...1.2.1) (2026-12-17)
 
 
