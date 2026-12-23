@@ -5,11 +5,17 @@ using Microsoft.CodeAnalysis.CSharp.Syntax;
 
 namespace Closures.Generators;
 
+/// <summary>A closure an argument passes, and the delegate signature it can stand in for.</summary>
+internal sealed record ScopedArgument(INamedTypeSymbol Closure, ITypeSymbol? Arg, ITypeSymbol? Result);
+
+/// <summary>A parameter of the method that the overload declares and passes on.</summary>
+/// <param name="Scoped">The closure it receives, if it does.</param>
+/// <param name="Attributes">Attributes to declare it with.</param>
+/// <param name="Default">Its default value as C#, or null when the overload requires it.</param>
+internal sealed record PassedParameter(IParameterSymbol Parameter, ScopedArgument? Scoped, string Attributes = "", string? Default = null);
+
 /// <summary>Finds the methods a call with a <c>Scoped()</c> argument could mean.</summary>
 internal static class ScopedCallAnalyzer {
-    /// <summary>An argument that passes a closure, and the delegate signature it can stand in for.</summary>
-    internal sealed record ScopedArgument(INamedTypeSymbol Closure, ITypeSymbol? Arg, ITypeSymbol? Result);
-
     public static bool IsCandidate(SyntaxNode node) =>
         ArgumentsOf(node) is { } arguments && arguments.Arguments.Any(static argument => IsScopedCall(argument.Expression));
 
@@ -55,6 +61,7 @@ internal static class ScopedCallAnalyzer {
                 reason ??= problem;
                 continue;
             }
+            parameters = CallerInfo.AddTo(parameters, method, model.Compilation, cancellation);
             overloads.Add(SourceWriter.Write(method, parameters, NamespaceOf(invocation, model, cancellation)));
         }
 
@@ -93,7 +100,7 @@ internal static class ScopedCallAnalyzer {
     /// The parameters the call passes, in declaration order, with the closure for each that
     /// receives one. Null when the arguments cannot belong to <paramref name="method"/>.
     /// </summary>
-    static ImmutableArray<(IParameterSymbol Parameter, ScopedArgument? Scoped)>? MapParameters(
+    static ImmutableArray<PassedParameter>? MapParameters(
         IMethodSymbol method, SeparatedSyntaxList<ArgumentSyntax> arguments, Dictionary<int, ScopedArgument> scoped) {
         var passed = new SortedDictionary<int, ScopedArgument?>();
 
@@ -111,7 +118,7 @@ internal static class ScopedCallAnalyzer {
         }
 
         return method.Parameters.All(parameter => parameter.IsOptional || parameter.IsParams || passed.ContainsKey(parameter.Ordinal))
-            ? passed.Select(entry => (method.Parameters[entry.Key], entry.Value)).ToImmutableArray()
+            ? passed.Select(entry => new PassedParameter(method.Parameters[entry.Key], entry.Value)).ToImmutableArray()
             : null;
     }
 
@@ -134,7 +141,7 @@ internal static class ScopedCallAnalyzer {
 
     static string? FindProblem(
         IMethodSymbol method, InvocationExpressionSyntax call,
-        ImmutableArray<(IParameterSymbol Parameter, ScopedArgument? Scoped)> parameters,
+        ImmutableArray<PassedParameter> parameters,
         SemanticModel model, CancellationToken cancellation) {
         string name = method.Name;
 
@@ -172,6 +179,10 @@ internal static class ScopedCallAnalyzer {
         }
         return null;
     }
+
+    /// <summary>True when generated code can use the type.</summary>
+    public static bool CanName(ITypeSymbol type, Compilation compilation) =>
+        FindUnusable(type) is null && compilation.IsSymbolAccessibleWithin(type, compilation.Assembly);
 
     /// <summary>Describes a part of the type that generated code cannot name, if there is one.</summary>
     static string? FindUnusable(ITypeSymbol type) => type switch {

@@ -3,11 +3,12 @@ using Microsoft.CodeAnalysis;
 
 namespace Closures.Generators;
 
-using PassedParameter = (IParameterSymbol Parameter, ScopedCallAnalyzer.ScopedArgument? Scoped);
-
 /// <summary>Writes the generated code. It has to compile as C# 9, the version Unity uses.</summary>
 internal static class SourceWriter {
     public const string BoxNamespace = "Closures.Generated";
+
+    /// <summary>Name of the overload's receiver parameter.</summary>
+    public const string Receiver = "__self";
 
     static readonly SymbolDisplayFormat s_type = SymbolDisplayFormat.FullyQualifiedFormat;
     static readonly SymbolDisplayFormat s_annotatedType = s_type.AddMiscellaneousOptions(
@@ -26,8 +27,9 @@ internal static class SourceWriter {
         var passed = new List<string>();
         string open = "", close = "";
 
-        foreach (var (parameter, scoped) in parameters) {
+        foreach (var (parameter, scoped, attributes, defaultValue) in parameters) {
             string name = "@" + parameter.Name;
+            string suffix = defaultValue is null ? "" : " = " + defaultValue;
             if (scoped is null) {
                 string modifier = parameter.RefKind switch {
                     RefKind.None => "",
@@ -35,7 +37,7 @@ internal static class SourceWriter {
                     RefKind.Out => "out ",
                     _ => "in ",
                 };
-                declared.Add((parameter.IsParams ? "params " : "") + modifier + parameter.Type.ToDisplayString(s_type) + " " + name);
+                declared.Add(attributes + (parameter.IsParams ? "params " : "") + modifier + parameter.Type.ToDisplayString(s_type) + " " + name + suffix);
                 passed.Add($"{name}: {modifier}{name}");
                 continue;
             }
@@ -46,22 +48,22 @@ internal static class SourceWriter {
             var box = WriteBox((INamedTypeSymbol)parameter.Type, scoped);
             boxes.Add(box);
 
-            declared.Add($"global::Closures.Scoped<{ClosureType(scoped, context)}> {name}");
+            declared.Add($"global::Closures.Scoped<{ClosureType(scoped, context)}> {name}{suffix}");
             passed.Add($"{name}: __box{index}.Delegate");
             open += $"        var __box{index} = global::{BoxNamespace}.{box.Name}<{context}>.Rent({name}.Closure);\n        try {{\n";
             close = $"        }}\n        finally {{\n            __box{index}.Return();\n        }}\n" + close;
         }
 
         string target = method.ReducedFrom is { } extension
-            ? $"{extension.ContainingType.ToDisplayString(s_type)}.@{method.Name}(__self, "
-            : $"__self.@{method.Name}(";
+            ? $"{extension.ContainingType.ToDisplayString(s_type)}.@{method.Name}({Receiver}, "
+            : $"{Receiver}.@{method.Name}(";
         // The result keeps its nullability, so callers still get null warnings. Parameters
         // have none, so the closure's own annotations never cause a warning.
         string source = $$"""
             #nullable enable annotations
                 internal static {{(method.ReturnsVoid ? "void" : method.ReturnType.ToDisplayString(s_annotatedType))}}
             #nullable disable annotations
-                @{{method.Name}}<{{string.Join(", ", contexts)}}>(this {{ReceiverType(method).ToDisplayString(s_type)}} __self, {{string.Join(", ", declared)}}) {
+                @{{method.Name}}<{{string.Join(", ", contexts)}}>(this {{ReceiverType(method).ToDisplayString(s_type)}} {{Receiver}}, {{string.Join(", ", declared)}}) {
             {{open}}            {{(method.ReturnsVoid ? "" : "return ")}}{{target}}{{string.Join(", ", passed)}});
             {{close}}    }
 
@@ -73,7 +75,7 @@ internal static class SourceWriter {
     }
 
     /// <summary>Writes a pooled box whose delegate has exactly the type the method takes.</summary>
-    static Box WriteBox(INamedTypeSymbol delegateType, ScopedCallAnalyzer.ScopedArgument scoped) {
+    static Box WriteBox(INamedTypeSymbol delegateType, ScopedArgument scoped) {
         string closure = ClosureType(scoped, "TContext");
         string arg = scoped.Arg is null ? "" : scoped.Arg.ToDisplayString(s_type) + " arg";
         string result = scoped.Result?.ToDisplayString(s_type) ?? "void";
@@ -103,7 +105,7 @@ internal static class SourceWriter {
         return new Box(name, source.Replace("\r\n", "\n"));
     }
 
-    static string ClosureType(ScopedCallAnalyzer.ScopedArgument scoped, string context) {
+    static string ClosureType(ScopedArgument scoped, string context) {
         string arg = scoped.Arg is null ? "" : ", " + scoped.Arg.ToDisplayString(s_type);
         string result = scoped.Result is null ? "" : ", " + scoped.Result.ToDisplayString(s_type);
         return $"global::Closures.{scoped.Closure.Name}<{context}{arg}{result}>";

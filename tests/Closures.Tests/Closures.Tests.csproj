@@ -49,6 +49,9 @@
 
     <ItemGroup>
         <AssemblyMetadata Include="ClosuresFrameworkName" Value="$(ClosuresFrameworkName)" />
+        <!-- For generator tests that need a framework without the newest attributes. The
+             generator's project restores this package. -->
+        <AssemblyMetadata Include="NetStandard20Reference" Value="$(NuGetPackageRoot)netstandard.library/2.0.3/build/netstandard2.0/ref/netstandard.dll" />
     </ItemGroup>
 
 </Project>

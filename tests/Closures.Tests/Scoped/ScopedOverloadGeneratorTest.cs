@@ -1,4 +1,5 @@
 ﻿using System.Collections.Immutable;
+using System.Reflection;
 using Closures;
 using Closures.Generators;
 using Microsoft.CodeAnalysis;
@@ -25,13 +26,13 @@ public class ScopedOverloadGeneratorTest {
         s_references.AddRange(more),
         new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary, nullableContextOptions: NullableContextOptions.Enable));
 
-    static GeneratorDriver CreateDriver() => CSharpGeneratorDriver.Create(
+    static GeneratorDriver CreateDriver(CSharpParseOptions? parseOptions = null) => CSharpGeneratorDriver.Create(
         [new ScopedOverloadGenerator().AsSourceGenerator()],
-        parseOptions: s_parseOptions,
+        parseOptions: parseOptions ?? s_parseOptions,
         driverOptions: new GeneratorDriverOptions(IncrementalGeneratorOutputKind.None, trackIncrementalGeneratorSteps: true));
 
     internal static (Compilation Output, ImmutableArray<Diagnostic> FromGenerator) Run(CSharpCompilation compilation) {
-        CreateDriver().RunGeneratorsAndUpdateCompilation(compilation, out var output, out var diagnostics);
+        CreateDriver((CSharpParseOptions)compilation.SyntaxTrees[0].Options).RunGeneratorsAndUpdateCompilation(compilation, out var output, out var diagnostics);
         return (output, diagnostics);
     }
 
@@ -79,6 +80,139 @@ public class ScopedOverloadGeneratorTest {
         var (tests, _) = Run(Compile("namespace Tests" + use, "Tests", library.ToMetadataReference()));
 
         Assert.That(tests.GetDiagnostics().Where(diagnostic => diagnostic.Severity >= DiagnosticSeverity.Warning), Is.Empty);
+    }
+
+    // Caller info: the called method must see the user's call, not the generated one.
+
+    /// <summary>Checks that the generated code compiles without warnings, then runs <c>C.Use()</c>.</summary>
+    static object? RunUse(Compilation output) {
+        Assert.That(output.GetDiagnostics().Where(diagnostic => diagnostic.Severity >= DiagnosticSeverity.Warning), Is.Empty,
+            string.Join("\n", output.SyntaxTrees.Skip(1)));
+        using var stream = new MemoryStream();
+        Assert.That(output.Emit(stream).Success, Is.True);
+        return Assembly.Load(stream.ToArray()).GetType("C")!.GetMethod("Use")!.Invoke(null, null);
+    }
+
+    const string CallerInfoUsings = "using System.Runtime.CompilerServices; using Closure = Closures.Closure; ";
+
+    [TestCase("class A { public string M(Action<int> a, [CallerMemberName] string m = \"\") => m; } public class C { public static string Use() { var a = new A(); return a.M(" + IntAction + ") + a.M(" + IntAction + ", \"x\") + a.M(m: \"y\", a: " + IntAction + "); } }",
+        "Usexy", TestName = "Argument passed in one call and not in another")]
+    [TestCase("class A { public string M(Action<int> a, string tag = \"t\", [CallerMemberName] string m = \"\") => tag + m; } public class C { public static string Use() { var a = new A(); return a.M(" + IntAction + ") + a.M(" + IntAction + ", \"x\"); } }",
+        "tUsexUse", TestName = "Other optional parameter of the same type")]
+    [TestCase("class A { public string M(int i = 3, [CallerMemberName] string m = \"\", Action<int>? a = null, Action<int>? b = null) => i + m + (b is null); } public class C { public static string Use() { var a = new A(); return a.M(a: " + IntAction + ") + a.M(4, \"x\", b: " + IntAction + ") + a.M(5, \"y\", " + IntAction + ", " + IntAction + "); } }",
+        "3UseTrue4xFalse5yFalse", TestName = "Closure after optional parameters")]
+    [TestCase("class A { public string M(Action<int> a, [CallerMemberName] string m = \"\", params string[] names) => m + names.Length; } public class C { public static string Use() { var a = new A(); return a.M(" + IntAction + ") + a.M(" + IntAction + ", \"x\", \"y\", \"z\"); } }",
+        "Use0x2", TestName = "Params after caller info")]
+    [TestCase("static class E { public static string M(this string s, Action<int> a, [CallerMemberName] string m = \"\") => s + m; } public class C { public static string Use() => \"s\".M(" + IntAction + "); }",
+        "sUse", TestName = "Caller info of an extension method")]
+    public void CallerInfo_IsForwarded(string source, string expected) {
+        var (output, fromGenerator) = Run(Compile(CallerInfoUsings + source));
+
+        Assert.That(fromGenerator, Is.Empty);
+        Assert.That(RunUse(output), Is.EqualTo(expected));
+    }
+
+    [TestCase("bool", "true")]
+    [TestCase("char", "'\\''")]
+    [TestCase("string?", "null")]
+    [TestCase("string", "\"a\\\"\\n\\\\\"")]
+    [TestCase("byte", "200")]
+    [TestCase("int", "int.MinValue")]
+    [TestCase("long", "long.MinValue")]
+    [TestCase("ulong", "ulong.MaxValue")]
+    [TestCase("float", "-1.5f")]
+    [TestCase("float", "float.NaN")]
+    [TestCase("double", "double.NegativeInfinity")]
+    [TestCase("double", "1e300")]
+    [TestCase("decimal", "-1.50m")]
+    [TestCase("int?", "null")]
+    [TestCase("int?", "5")]
+    [TestCase("DayOfWeek", "DayOfWeek.Friday")]
+    [TestCase("DayOfWeek?", "DayOfWeek.Friday")]
+    [TestCase("DateTime", "default")]
+    [TestCase("object?", "null")]
+    [TestCase("Action<int>?", "null")]
+    public void CallerInfo_KeepsOtherDefaults(string type, string value) {
+        var (output, _) = Run(Compile(CallerInfoUsings
+            + "class A { public object? M(Action<int> a, " + type + " x = " + value + ", [CallerMemberName] string m = \"\") => m == \"Use\" ? x : m; } "
+            + "public class C { public static object? Use() { object? expected = (" + type + ")(" + value + "); return Equals(new A().M(" + IntAction + "), expected); } }"));
+
+        Assert.That(RunUse(output), Is.True, output.SyntaxTrees.Last().ToString());
+    }
+
+    // CallerArgumentExpression does not exist before .NET Core 3.0. A library can bring its own
+    // copy, and a project can get one from another generator, whose output this one never sees.
+
+    /// <summary>Stands in for the netstandard2.0 build of the library, which this run may not have.</summary>
+    const string ClosuresStub = """
+        namespace Closures {
+            public struct ClosureAction<TContext, TArg> { public Action<TContext, TArg> Delegate; public void Invoke(TArg arg) { } }
+            public ref struct Scoped<TClosure> where TClosure : struct { public TClosure Closure; }
+            public static class Closure {
+                static void Nothing<TContext, TArg>(TContext c, TArg a) { }
+                public static ClosureAction<TContext, TArg> Action<TContext, TArg>(TContext c, Action<TContext, TArg> a) => new() { Delegate = a };
+                public static Scoped<ClosureAction<TContext, TArg>> Scoped<TContext, TArg>(this ClosureAction<TContext, TArg> c) => new() { Closure = c };
+            }
+        }
+        namespace Closures.CompilerServices {
+            public abstract class DelegateBox<TBox, TClosure> where TBox : class {
+                protected TClosure closure = default!;
+                protected static TBox? TakeIdle() => null;
+                protected static void ThrowNoDelegate() { }
+                protected static void ThrowLateCall() { }
+                public void Return() { }
+            }
+        }
+        """;
+
+    const string PolyfilledAttribute =
+        "namespace System.Runtime.CompilerServices { [AttributeUsage(AttributeTargets.Parameter)] internal sealed class CallerArgumentExpressionAttribute : Attribute { public CallerArgumentExpressionAttribute(string p) { } } }";
+
+    const string DescribeMethod =
+        "public class A { public string M(Action<int> a, int value, [CallerMemberName] string m = \"\", [CallerArgumentExpression(nameof(value))] string text = \"none\") => m + \":\" + text; } ";
+    const string DescribeUse = "public class C { public static string Use() => new A().M(" + IntAction + ", 1 + 2); }";
+
+    static CSharpCompilation CompileForNetStandard20(string source, string name, params MetadataReference[] more) {
+        string netstandard = typeof(ScopedOverloadGeneratorTest).Assembly.GetCustomAttributes<AssemblyMetadataAttribute>()
+            .Single(attribute => attribute.Key == "NetStandard20Reference").Value!;
+        return CSharpCompilation.Create(name,
+            [CSharpSyntaxTree.ParseText("using System; using Closures; using System.Runtime.CompilerServices; using Closure = Closures.Closure;\n" + source, s_latest, path: "App.cs")],
+            [MetadataReference.CreateFromFile(netstandard), .. more],
+            new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary, nullableContextOptions: NullableContextOptions.Enable));
+    }
+
+    static readonly CSharpParseOptions s_latest = new(LanguageVersion.Latest);
+
+    [TestCase(DescribeMethod + DescribeUse, "Use:1 + 2", TestName = "Attribute names a parameter")]
+    [TestCase("static class E { public static string M(this int self, Action<int> a, [CallerArgumentExpression(\"self\")] string text = \"\") => text; } public class C { public static string Use() => DateTime.MinValue.Day.M(" + IntAction + "); }",
+        "DateTime.MinValue.Day", TestName = "Attribute names the receiver of an extension method")]
+    public void AttributeFromAnotherGenerator_IsForwarded(string source, string expected) {
+        var (output, _) = Run(CompileForNetStandard20(source + ClosuresStub, "Polyfilled"));
+
+        Assert.That(RunUse(output.AddSyntaxTrees(CSharpSyntaxTree.ParseText(PolyfilledAttribute, s_latest))), Is.EqualTo(expected));
+    }
+
+    // The overload cannot repeat these signatures, so it only takes what the call passes.
+    [TestCase("[Optional] object x, [CallerMemberName] string m = \"\"", TestName = "Optional object without a value")]
+    [TestCase("[Optional, DateTimeConstant(5)] DateTime x, [CallerMemberName] string m = \"\"", TestName = "DateTime default")]
+    public void OptionalParameterThatCannotBeRepeated_KeepsItsDefault(string parameters) {
+        var (output, _) = Run(Compile(CallerInfoUsings + "using System.Runtime.InteropServices; "
+            + "class A { public object M(Action<int> a, " + parameters + ") => x; } "
+            + "public class C { public static bool Use() => Equals(new A().M(" + IntAction + "), new A().M(_ => { })); }"));
+
+        Assert.That(RunUse(output), Is.True);
+    }
+
+    [Test]
+    public void AttributeInternalToAnotherLibrary_GivesTheDefault_NotTheGeneratedCode() {
+        var library = CompileForNetStandard20(DescribeMethod + ClosuresStub + PolyfilledAttribute, "Library");
+        using var image = new MemoryStream();
+        Assert.That(library.Emit(image).Success, Is.True, string.Join("\n", library.GetDiagnostics()));
+        var (output, _) = Run(CompileForNetStandard20(DescribeUse, "User", MetadataReference.CreateFromImage(image.ToArray())));
+
+        Assert.That(output.GetDiagnostics().Where(diagnostic => diagnostic.Severity >= DiagnosticSeverity.Warning), Is.Empty);
+        AppDomain.CurrentDomain.AssemblyResolve += (_, args) => args.Name.StartsWith("Library,") ? Assembly.Load(image.ToArray()) : null;
+        Assert.That(RunUse(output), Is.EqualTo("Use:none"));
     }
 
     // Calls that cannot work.
