@@ -404,8 +404,6 @@ This allows you to define your own delegate type and use it with the closure.
 However, you must call the delegate manually using the `Delegate` property and pass the context and arguments as needed.
 Essentially this just wraps the delegate and context in a struct, allowing you to use any delegate type with the closure.
 ```csharp
-delegate void CustomDelegate(int context, string message, ref int mutatableInt);
-
 var customClosure = Closure.Custom<int, CustomDelegate>(100, 
     (int context, string message, ref int mutatableInt) => {
     Console.WriteLine($"Context: {context}, message: {message}, mutatableInt: {mutatableInt}");
@@ -417,6 +415,8 @@ customClosure.Delegate.Invoke(customClosure.Context, "Hello World!", ref mutatab
     // Output: Context: 100, message: Hello World!, mutatableInt: 1
     
 Console.WriteLine(mutatableInt); // Output: 100
+
+delegate void CustomDelegate(int context, string message, ref int mutatableInt);
 ```
 
 ## Converting to delegates
@@ -527,10 +527,10 @@ A late call throws `ObjectDisposedException` or silently runs a *different* clos
 
 #### Lazy LINQ and async methods
 
-**Do not return a lazy LINQ query from `UseScoped`.** `Where`, `Select`, `OrderBy` and the
-other operators that return a sequence do not call the delegate until you read the result,
-and by then `UseScoped` has taken it back. Read the result inside the callback, for example
-with `ToArray()` or `Count()`:
+**Do not return a lazy LINQ query from `UseScoped`.** `Where`, `Select`, `OrderBy` and
+LINQ's other lazy operators do not call the delegate until you read the result, and by then
+`UseScoped` has taken it back. Read the result inside the callback, for example with
+`ToArray()` or `Count()`:
 
 ```csharp
 int[] Above(int[] numbers, int limit) =>
@@ -545,8 +545,9 @@ IEnumerable<int> LazyAbove(int[] numbers, int limit) =>
     numbers.Where(Closure.Func(limit, static (int limit, int number) => number > limit).ToFunc());
 ```
 
-The same goes for `async` callbacks and for methods that return a `Task`: they return at the
-first `await` that has to wait, and may call the delegate after that. Awaiting the task that
+The same goes for `async` callbacks and for methods that return a `Task`, unless they call the
+delegate before they return: an `async` method returns at the first `await` that has to wait,
+and may call the delegate after that. Awaiting the task that
 `UseScoped` returns does not help. Use `ToAction()` or `ToFunc()` there as well.
 
 ### Passing a closure that is called once, later
@@ -702,7 +703,7 @@ Below is a summary of the different closure types:
 ### Unexpected value captured by closure
 
 When creating delegates that capture values, it's important to understand how variable capture works in C#.
-When a lambda uses a variable from the outside scope, the compiler moves that variable into an object on the heap,
+When a lambda uses a local variable or parameter from the outside scope, the compiler moves that variable into an object on the heap,
 which the lambda and the surrounding code share.
 This not only means a heap allocation for the captured variable,
 but also that the lambda sees the variable itself, not a copy of the value it had when the lambda was created.
