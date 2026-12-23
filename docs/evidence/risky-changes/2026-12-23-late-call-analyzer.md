@@ -1,10 +1,12 @@
 # The package warns about late calls, and generated overloads keep caller info
 
-**Date:** 2026-12-23 · **Tree:** 4161f70 (branch `feat/late-call-analyzer-caller-info`)
+**Date:** 2026-12-23 · **Tree:** d9d0652 (branch `feat/late-call-analyzer-caller-info`)
 
 A new warning, `CLOSURES002`, breaks the build of consumers that treat warnings as errors and have a call it reports. The same change alters some generated overloads and reports `CLOSURES001` for more calls that did not compile before.
 
 `CLOSURES001` now has two sources. The generator reports direct arguments, `closure.Scoped()` itself. `IndirectScopedAnalyzer` reports a `Scoped` value that reaches the call through a variable or a conditional. The first version did both in the generator, which judges a call before its own overloads exist: `var s = c.Scoped(); list.ForEach(s); list.ForEach(c.Scoped());` compiled in 1.2.1 and got an error. A review found this before release. The analyzer sees the final compilation and looks only at calls that do not bind.
+
+An overload for a method with caller info declares all optional parameters. It also carries its narrow form, the overload 1.2.1 generated, with only what the call passes. Where overloads for two different methods get the same signature in one namespace, the generator writes the narrow forms instead, and repeats this until no such pair is left.
 
 ## Assumptions
 | Assumption | Status | Evidence |
@@ -15,7 +17,8 @@ A new warning, `CLOSURES002`, breaks the build of consumers that treat warnings 
 | A pragma suppresses the warning | verified | `LateCallAnalyzerTest.Pragma_SuppressesWarning`, and the packed library below |
 | Methods of other libraries named `Scoped` or `UseScoped` are ignored | verified | `OtherCalls_DoNotWarn`, `ScopedFromAnotherLibrary_IsIgnored` |
 | Methods without caller info get the same overload as before | verified by reading | `CallerInfo.AddTo` returns its input for them |
-| Calls to a method with caller info that lend closures to the same parameters give the same overload, whichever optional arguments they pass | verified | `CallerInfo_IsForwarded`: calls that pass the argument and calls that do not, in one program. With a `params` parameter there are two overloads, one for calls that pass it and one for calls that do not; the same test covers both |
+| Calls to a method with caller info give the same overload whichever optional arguments they pass, so they cannot collide with each other | verified, with exceptions | `CallerInfo_IsForwarded` runs calls that pass the argument and calls that do not, in one program. The exceptions: calls that lend closures to different parameters; calls that pass a `params` argument and calls that do not; and every method that falls back to the narrow form (see Verdict), where each set of passed arguments gives its own overload, as in 1.2.1 |
+| Overloads for different methods do not take each other's signature | verified | `OverloadsBesideEachOther_EachReachTheirMethod`; the case that needs the repeat fails when it runs only once |
 | The compiler runs analyzers although the compilation has CS1503 | verified | `dotnet build` of a project that uses the packed library, with the SDK's compiler and with Roslyn 4.3.1: each of 4 indirect calls printed CS1503 and one `CLOSURES001` |
 | No call gets `CLOSURES001` twice | verified | `IndirectScopedAnalyzerTest`, including calls that mix a direct and an indirect argument |
 | Generated code compiles as C# 9 where a caller info attribute is missing | verified | `AttributeInternalToAnotherLibrary_GivesTheDefault_NotTheGeneratedCode` against the netstandard2.0 reference assembly; it fails when the check is removed |
@@ -40,9 +43,12 @@ Data source: small programs, one per behaviour, compiled with the generator and 
 | Extension method in a `file` class | error inside the generated file | `CLOSURES001` with a reason | |
 | Parameters named like generated ones, such as `__self` | error inside the generated file | works | |
 | Packed library, Roslyn 4.3.1, C# 9, netstandard2.0: late calls | not run | 2 expected warnings, 1 suppressed by pragma, no others | Run at 4bce667 |
-| Packed library, SDK compiler and Roslyn 4.3.1: indirect arguments | not run | 4 of 4 reported once, the call that binds compiles without warnings | |
-| Full suite, net10.0 | not run | 836 passed | |
-| Full suite, netstandard2.0 and netstandard2.1 | not run | 750 passed each | |
+| Variable for a parameter whose type converts from `Scoped<T>`, beside a direct closure | compiles | compiles | |
+| Two methods whose overloads would get equal signatures | compiles, no caller info | compiles, no caller info | 4 pairs, among them one with `params` and one of different lengths |
+| Such a pair that no call makes collide | no caller info | caller info kept | also beside a generic overload, and beside one that differs in `ref` |
+| Packed library, SDK compiler and Roslyn 4.3.1: indirect arguments | not run | 4 of 4 reported once, the call that binds compiles without warnings | Run at 4161f70 |
+| Full suite, net10.0 | not run | 844 passed | |
+| Full suite, netstandard2.0 and netstandard2.1 | not run | 758 passed each | |
 
 ## Reports
 None.
@@ -50,9 +56,16 @@ None.
 ## Verdict
 The warning appears for every shape it is meant for and for none of the complete results tried. It is a guess from the return type: a method that calls the delegate before it returns a task gets a false warning, and needs a pragma. A method that stores the delegate and returns `void` gets none. A call that discards a task inside a `UseScoped` callback with a block body gets none either.
 
-A method with caller info keeps today's behaviour, and so sees the generated code, when its signature cannot be repeated in C#: an optional `object` without a value or with one other than null, an optional `dynamic`, a `DateTime` default, or a required parameter after an optional one. The same goes for two overloads that differ only in delegate types the closure fits as well, because with all their optional parameters they would get equal signatures. When the project cannot name the attribute, the method gets the parameter's default value instead.
+A method with caller info keeps today's behaviour, and so sees the generated code, when its signature cannot be repeated in C#: an optional `object` without a value or with one other than null, an optional `dynamic`, a `DateTime` default, or a required parameter after an optional one. The same goes for overloads for two methods that would otherwise get equal signatures. When the project cannot name the attribute, the method gets the parameter's default value instead.
 
-Known limit: two overloads of different length can still get equal signatures. Given `M(Action<int> a, int x = 1, [CallerMemberName] string c = "")` and `M(D a, int y = 2, string z = "", int w = 0)`, the calls `M(s, x: 3)` and `M(s, y: 1, z: "b")` in one namespace both need an overload that takes an `int` and a `string`. Only one is generated, and the other call fails with CS1503. Both compiled in 1.2.1.
+Known limit: a call whose closure fits two overloads that differ in delegate type, such as `Action<int>` and a custom `E(int)`, while both have optional parameters the call leaves out. A lambda is ambiguous there too, but 1.2.1 took the first overload declared. Compared with the published 1.2.1, for `a.M(closure.Scoped())` beside `M(Action<int> a, int x = 1, [CallerMemberName] string c = "")`:
+
+| Second overload | 1.2.1 | Now |
+|---|---|---|
+| `M(E a, [CallerMemberName] string u = "")` | calls the first | CS0121, ambiguous |
+| `M(E a, string z = "")` | calls the first | calls the second, without a warning |
+
+Passing an optional argument by a name that only one of them has selects the overload.
 
 ## Approval
 Owner (@Hissal): asked for this change on 2026-12-23; approval of the warning's default severity and scope pending
