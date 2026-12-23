@@ -5,6 +5,7 @@ namespace Closures.Anonymous;
 /// <summary>
 /// Represents the result of an operation, indicating success or failure and an optional exception.
 /// </summary>
+[Obsolete("No replacement needed: an AnyClosure type checks the signature at compile time. Use try/catch for exceptions the delegate throws. Will be removed in 2.0.")]
 public readonly record struct Result {
     /// <summary>
     /// Indicates whether the operation was successful.
@@ -38,6 +39,7 @@ public readonly record struct Result {
 /// Represents the result of an operation that returns a value, indicating success or failure, the value, and an optional exception.
 /// </summary>
 /// <typeparam name="T">The type of the value returned by the operation.</typeparam>
+[Obsolete("No replacement needed: an AnyClosure type checks the signature at compile time. Use try/catch for exceptions the delegate throws. Will be removed in 2.0.")]
 public readonly record struct Result<T> {
     /// <summary>
     /// Indicates whether the operation was successful.

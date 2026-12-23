@@ -4,6 +4,7 @@
 /// Represents an anonymous closure that encapsulates a delegate with no arguments and no return value,
 /// along with an <see cref="AnonymousValue"/> context and <see cref="MutatingBehaviour"/>.
 /// </summary>
+[Obsolete("Use AnyClosureAction, or MutatingClosureAction<TContext> if the delegate takes its context by ref. Will be removed in 2.0.")]
 public record struct AnonymousClosureAction : IClosureAction<AnonymousValue, Delegate>, IAnonymousClosure {
     public Delegate Delegate { get; init; }
     public AnonymousValue Context {
@@ -69,6 +70,7 @@ public record struct AnonymousClosureAction : IClosureAction<AnonymousValue, Del
 /// along with an <see cref="AnonymousValue"/> context and <see cref="MutatingBehaviour"/>.
 /// </summary>
 /// <typeparam name="TArg">The type of the argument passed to the delegate.</typeparam>
+[Obsolete("Use AnyClosureAction<TArg>, or a typed closure such as ClosureRefAction<TContext, TArg> if the delegate takes its argument or context by ref. Will be removed in 2.0.")]
 public record struct AnonymousClosureAction<TArg> : IClosureRefAction<AnonymousValue, TArg, Delegate>, IAnonymousClosure {
     public Delegate Delegate { get; init; }
     public AnonymousValue Context {

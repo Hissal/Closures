@@ -1,6 +1,9 @@
 ﻿using Closures;
 using Closures.Anonymous;
 
+// These tests cover Closures.Anonymous until it is removed in 2.0.
+#pragma warning disable CS0618
+
 namespace ClosureTests.Anonymous.Other;
 
 // TODO: Add tests for missing methods
