@@ -26,7 +26,7 @@ None.
 Safe at run time. Projects that treat warnings as errors must act when they upgrade.
 
 ## Approval
-Owner (@Hissal): asked for this change on 2026-12-23; approval of the final wording pending
+Owner (@Hissal): approved on 2026-12-23 for the obsolete warnings and their wording
 
 ## Post-ship check
 There is no telemetry. Watch the repository's issues for uses of the namespace that neither `AnyClosure` nor a typed closure can replace.
