@@ -22,7 +22,7 @@ public sealed class ScopedOverloadGenerator : IIncrementalGenerator {
     static readonly DiagnosticDescriptor s_unsupportedCall = new(
         id: "CLOSURES001",
         title: "This call cannot take a closure from Scoped()",
-        messageFormat: "Scoped() does not work here: {0}. Use closure.UseScoped(...) instead.",
+        messageFormat: "Scoped() does not work here: {0}. If you cannot change that, use closure.UseScoped(...), or closure.ToAction() or closure.ToFunc() when the delegate is called after the method returns, as in lazy LINQ.",
         category: "Closures",
         defaultSeverity: DiagnosticSeverity.Error,
         isEnabledByDefault: true);
