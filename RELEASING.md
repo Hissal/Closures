@@ -48,6 +48,27 @@ release. The build and publish jobs are then skipped, and the run turns green
 with nothing published. The push uses `--skip-duplicate`, so packages already
 on nuget.org are skipped on a rerun.
 
+### Compatibility baseline
+
+`dotnet pack` compares the package with the release named by
+`PackageValidationBaselineVersion` in
+[`src/Closures/Closures.csproj`](src/Closures/Closures.csproj), and fails with
+a `CPxxxx` error on a source or binary break, such as a removed or renamed
+public or protected member. CI packs on every run, and so does the release.
+
+After each release is published on nuget.org, raise the baseline to that
+version in a `ci:` or `chore:` PR. release-please leaves it alone on purpose:
+during the release build, the new version is not on nuget.org yet. If
+`src/Closures/CompatibilitySuppressions.xml` exists, delete it in the same PR,
+because pack also fails on suppressions that no longer apply.
+
+For a deliberate break in a major version, run this in the PR that makes the
+break, and commit the `src/Closures/CompatibilitySuppressions.xml` it writes:
+
+```sh
+dotnet pack src/Closures/Closures.csproj -c Release -p:ApiCompatGenerateSuppressionFile=true
+```
+
 ### Changing a merged commit's notes
 
 To change how an already-merged PR appears in the next release notes, add an
