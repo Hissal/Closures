@@ -16,7 +16,7 @@ public class ScopedOverloadGeneratorTest {
 
     static readonly ImmutableArray<MetadataReference> s_references = [
         .. ((string)AppContext.GetData("TRUSTED_PLATFORM_ASSEMBLIES")!).Split(Path.PathSeparator)
-            .Where(path => Path.GetFileName(path).StartsWith("System.") || Path.GetFileName(path) is "netstandard.dll" or "mscorlib.dll")
+            .Where(path => Path.GetFileName(path).StartsWith("System.") || Path.GetFileName(path) is "netstandard.dll" or "mscorlib.dll" or "Microsoft.CSharp.dll")
             .Append(typeof(Closure).Assembly.Location)
             .Select(path => MetadataReference.CreateFromFile(path)),
     ];
@@ -147,6 +147,38 @@ public class ScopedOverloadGeneratorTest {
         Assert.That(RunUse(output), Is.True, output.SyntaxTrees.Last().ToString());
     }
 
+    [Test]
+    public void OmittedDynamicParameter_KeepsTheCallStatic() {
+        var (output, _) = Run(Compile(CallerInfoUsings
+            + "class A { public string M(Action<int> a, dynamic? x = null, [CallerMemberName] string m = \"\") => \"dynamic\"; public string M(Action<int> a, string? x, string m = \"\") => \"string\"; } "
+            + "public class C { public static string Use() => new A().M(" + IntAction + ") + new A().M(_ => { }); }"));
+
+        Assert.That(RunUse(output), Is.EqualTo("dynamicdynamic"));
+    }
+
+    [Test]
+    public void OverloadsThatWouldGetEqualSignatures_BothWork() {
+        var (output, fromGenerator) = Run(Compile(CallerInfoUsings
+            + "delegate void D(int i); class A { public string M(Action<int> a, int x = 1, [CallerMemberName] string caller = \"\") => \"x\" + x; public string M(D a, int y = 2, [CallerMemberName] string user = \"\") => user + y; } "
+            + "public class C { public static string Use() { var a = new A(); return a.M(" + IntAction + ", x: 3) + a.M(" + IntAction + ", user: \"b\"); } }"));
+
+        Assert.That(fromGenerator, Is.Empty);
+        Assert.That(RunUse(output), Is.EqualTo("x3b2"));
+    }
+
+    [TestCase("class A { public string M(Action<int> a, int __self, string __box0, int TContext0) => __self + __box0 + TContext0; } public class C { public static string Use() => new A().M(" + IntAction + ", 1, \"x\", 2); }",
+        "1x2", TestName = "Parameters named like generated names")]
+    [TestCase("class A { public string M(int __self_, string __self, Action<int> __box1, Action<int> b) => __self_ + __self; } public class C { public static string Use() => new A().M(1, \"x\", " + IntAction + ", " + IntAction + "); }",
+        "1x", TestName = "Several parameters named like generated names")]
+    [TestCase("static class E { public static string M(this string __self, Action<int> a, int __box0 = 4, [CallerMemberName] string m = \"\") => __self + __box0 + m; } public class C { public static string Use() => \"s\".M(" + IntAction + "); }",
+        "s4Use", TestName = "Omitted parameter named like a generated name")]
+    public void ParameterNames_DoNotClashWithGeneratedOnes(string source, string expected) {
+        var (output, fromGenerator) = Run(Compile(CallerInfoUsings + source));
+
+        Assert.That(fromGenerator, Is.Empty);
+        Assert.That(RunUse(output), Is.EqualTo(expected));
+    }
+
     // CallerArgumentExpression does not exist before .NET Core 3.0. A library can bring its own
     // copy, and a project can get one from another generator, whose output this one never sees.
 
@@ -200,6 +232,8 @@ public class ScopedOverloadGeneratorTest {
     // The overload cannot repeat these signatures, so it only takes what the call passes.
     [TestCase("[Optional] object x, [CallerMemberName] string m = \"\"", TestName = "Optional object without a value")]
     [TestCase("[Optional, DateTimeConstant(5)] DateTime x, [CallerMemberName] string m = \"\"", TestName = "DateTime default")]
+    [TestCase("[Optional, DefaultParameterValue(\"text\")] object x, [CallerMemberName] string m = \"\"", TestName = "Object with a text default")]
+    [TestCase("[Optional, DefaultParameterValue(5)] object x, [CallerMemberName] string m = \"\"", TestName = "Object with a number default")]
     public void OptionalParameterThatCannotBeRepeated_KeepsItsDefault(string parameters) {
         var (output, _) = Run(Compile(CallerInfoUsings + "using System.Runtime.InteropServices; "
             + "class A { public object M(Action<int> a, " + parameters + ") => x; } "
@@ -234,14 +268,6 @@ public class ScopedOverloadGeneratorTest {
     [TestCase("class A { public A(Action<int> a) { } } class C { A Use() => new A(" + IntAction + "); }", "constructor", TestName = "Constructor")]
     [TestCase("class A { public void M(Action<string> a) { } } class C { void Use(A a) => a.M(" + IntAction + "); }", "no method with this name", TestName = "Other delegate signature")]
     [TestCase("class C { void Use(List<int> l) => l.RemoveAll(Closure.Func(1, static (c, n) => n == c).Scoped()); }", "cannot be inferred", TestName = "Closure type not inferred")]
-    [TestCase("class A { public void M(Action<int> a, Action<int>? b = null) { } } class C { void Use(A a, bool b) { var s = " + IntAction + "; a.M(s); } }", "write closure.Scoped() directly as the argument", TestName = "Variable")]
-    [TestCase("class A { public void M(Action<int> a, Action<int>? b = null) { } } class C { void Use(A a, bool b) { var s = " + IntAction + "; a.M((s)); } }", "write closure.Scoped() directly as the argument", TestName = "Variable, parenthesised")]
-    [TestCase("class A { public void M(Action<int> a, Action<int>? b = null) { } } class C { void Use(A a, bool b) { Scoped<ClosureAction<int, int>> s = b ? " + IntAction + " : " + IntAction + "; if (b) { a.M(s); } } }", "write closure.Scoped() directly as the argument", TestName = "Variable with a declared type")]
-    [TestCase("class A { public void M(Action<int> a, Action<int>? b = null) { } } class C { void Use(A a, bool b) { a.M(b ? " + IntAction + " : " + IntAction + "); } }", "write closure.Scoped() directly as the argument", TestName = "Conditional")]
-    [TestCase("class A { public void M(Action<int> a, Action<int>? b = null) { } } class C { void Use(A a, bool b) { a.M(b switch { true => " + IntAction + ", false => " + IntAction + " }); } }", "write closure.Scoped() directly as the argument", TestName = "Switch expression")]
-    [TestCase("class A { public void M(Action<int> a, Action<int>? b = null) { } } class C { void Use(A a, bool b) { var s = " + IntAction + "; var t = " + IntAction + "; a.M(b ? s : t); } }", "write closure.Scoped() directly as the argument", TestName = "Conditional between variables")]
-    [TestCase("class A { public void M(Action<int> a, Action<int>? b = null) { } } class C { void Use(A a, bool b) { var s = " + IntAction + "; a.M(s, " + IntAction + "); } }", "write closure.Scoped() directly as the argument", TestName = "Variable beside a direct closure")]
-    [TestCase("class A { public A(Action<int> a) { } } class C { void Use() { var s = " + IntAction + "; new A(s); } }", "constructor", TestName = "Variable given to a constructor")]
     public void UnsupportedCall_IsReported_AndNamesUseScoped(string source, string reason) {
         var (output, fromGenerator) = Run(Compile(source));
 
@@ -250,24 +276,6 @@ public class ScopedOverloadGeneratorTest {
         Assert.That(fromGenerator[0].Severity, Is.EqualTo(DiagnosticSeverity.Error));
         Assert.That(fromGenerator[0].Location.GetLineSpan().StartLinePosition.Line, Is.EqualTo(1));
         Assert.That(output.SyntaxTrees.Count(), Is.EqualTo(1), "Nothing should be generated.");
-    }
-
-    [Test]
-    public void OverloadWrittenByHand_WithAnotherArgumentWrong_LeavesTheErrorToTheCompiler() {
-        var (output, fromGenerator) = Run(Compile(
-            "class C { void M(Scoped<ClosureAction<int, int>> a, int i) { } void Use() { var s = " + IntAction + "; M(s, \"\"); } }"));
-
-        Assert.That(fromGenerator, Is.Empty);
-        Assert.That(output.GetDiagnostics().Where(diagnostic => diagnostic.Severity >= DiagnosticSeverity.Warning).Select(diagnostic => diagnostic.Id),
-            Is.EqualTo(new[] { "CS1503" }));
-    }
-
-    [Test]
-    public void VariableGivenToSeveralCalls_IsReportedForEach() {
-        var (_, fromGenerator) = Run(Compile("class C { void Use(List<int> l) {\nvar s = " + IntAction + ";\nl.ForEach(s);\nl.ForEach(s); } }"));
-
-        Assert.That(fromGenerator.Select(diagnostic => (diagnostic.Id, diagnostic.Location.GetLineSpan().StartLinePosition.Line)),
-            Is.EqualTo(new[] { ("CLOSURES001", 3), ("CLOSURES001", 4) }));
     }
 
     // The generated code is in another file, where it cannot name these types.
@@ -281,6 +289,16 @@ public class ScopedOverloadGeneratorTest {
 
         Assert.That(fromGenerator.Select(diagnostic => diagnostic.Id), Is.EqualTo(new[] { "CLOSURES001" }));
         Assert.That(fromGenerator[0].GetMessage(), Does.Contain("its signature uses the file-local type " + type));
+        Assert.That(output.SyntaxTrees.Count(), Is.EqualTo(1), "Nothing should be generated.");
+    }
+
+    [Test]
+    public void ExtensionMethodInFileLocalClass_IsReported() {
+        var (output, fromGenerator) = Run(Compile(
+            "file static class E { public static void M(this string s, Action<int> a) { } } class C { void Use() => \"\".M(" + IntAction + "); }", s_latest));
+
+        Assert.That(fromGenerator.Select(diagnostic => diagnostic.Id), Is.EqualTo(new[] { "CLOSURES001" }));
+        Assert.That(fromGenerator[0].GetMessage(), Does.Contain("the file-local type 'E'"));
         Assert.That(output.SyntaxTrees.Count(), Is.EqualTo(1), "Nothing should be generated.");
     }
 

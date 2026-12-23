@@ -45,7 +45,9 @@ public sealed class LateCallAnalyzer : DiagnosticAnalyzer {
         }
         // Only the generated overloads lend a delegate. One written by hand receives the closure
         // itself and may well convert it to a delegate that is safe to keep.
-        else if (method.ContainingType?.Name == ScopedOverloadGenerator.OverloadsClass && IsDeferred(method.ReturnType)) {
+        else if (method.ContainingType?.Name == ScopedOverloadGenerator.OverloadsClass
+                 && method.Parameters.Any(static parameter => ScopedCallAnalyzer.IsScoped(parameter.Type))
+                 && IsDeferred(method.ReturnType)) {
             reason = $"'{method.Name}' returns '{Display(method.ReturnType)}'";
         }
 

@@ -133,5 +133,7 @@ public class LateCallAnalyzerTest {
         TestName = "Safe conversions")]
     [TestCase("class C { void Use() { " + IntFunc + ".UseScoped((Action)(async () => await Task.Yield()), static (state, f) => { state(); f(1); }); } }",
         TestName = "Async void delegate as the state")]
+    [TestCase("static class ClosuresScopedOverloads { public static Task M(int i) => Task.CompletedTask; } class C { void Use() { ClosuresScopedOverloads.M(1); } }",
+        TestName = "Class that happens to be named like the generated one")]
     public async Task OtherCalls_DoNotWarn(string source) => Assert.That(await Analyze(source), Is.Empty);
 }

@@ -19,7 +19,8 @@ public sealed class ScopedOverloadGenerator : IIncrementalGenerator {
     /// <summary>Name of the class the overloads are generated in.</summary>
     internal const string OverloadsClass = "ClosuresScopedOverloads";
 
-    static readonly DiagnosticDescriptor s_unsupportedCall = new(
+    /// <summary>Also reported by <see cref="IndirectScopedAnalyzer"/>, for the calls this generator leaves to it.</summary>
+    internal static readonly DiagnosticDescriptor UnsupportedCall = new(
         id: "CLOSURES001",
         title: "This call cannot take a closure from Scoped()",
         messageFormat: "Scoped() does not work here: {0}. If you cannot change that, use closure.UseScoped(...), or closure.ToAction() or closure.ToFunc() when the delegate is called after the method returns, as in lazy LINQ.",
@@ -36,10 +37,9 @@ public sealed class ScopedOverloadGenerator : IIncrementalGenerator {
             .Select(static (call, _) => call!);
 
         context.RegisterSourceOutput(
-            // Distinct, as a call that uses two variables is found through each of them.
-            calls.SelectMany(static (call, _) => call.Problems.Items).Collect().SelectMany(static (all, _) => all.Distinct()),
-            static (output, problem) => output.ReportDiagnostic(
-                Diagnostic.Create(s_unsupportedCall, problem.Location, problem.Reason)));
+            calls.Where(static call => call.Problem is not null),
+            static (output, call) => output.ReportDiagnostic(
+                Diagnostic.Create(UnsupportedCall, call.Problem!.Location, call.Problem.Reason)));
 
         var overloads = calls
             .SelectMany(static (call, _) => call.Overloads.Items)

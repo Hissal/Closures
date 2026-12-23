@@ -34,7 +34,7 @@ internal static class CallerInfo {
                 all.Add(given with { Default = afterOptional ? "default" : null });
             }
             else if (parameter.IsOptional) {
-                // Not possible to repeat in C#; keep to what the call passes.
+                // Not possible to repeat; keep to what the call passes.
                 if (WriteDefault(parameter) is not { } value || !ScopedCallAnalyzer.CanName(parameter.Type, compilation)) return passed;
                 all.Add(new PassedParameter(parameter, null, WriteAttributes(parameter, method, compilation, cancellation), value));
                 afterOptional = true;
@@ -70,7 +70,7 @@ internal static class CallerInfo {
             string argument = "";
             if (name == ArgumentExpression) {
                 if (ReadArgument(attribute, compilation, cancellation) is not { } target) continue;
-                if (target == method.ReducedFrom?.Parameters[0].Name) target = SourceWriter.Receiver;
+                if (target == method.ReducedFrom?.Parameters[0].Name) target = SourceWriter.ReceiverName(method);
                 argument = "(" + SymbolDisplay.FormatLiteral(target, quote: true) + ")";
             }
             written += $"[global::{CompilerServices}.{name}{argument}] ";
@@ -104,12 +104,13 @@ internal static class CallerInfo {
     /// <summary>The default value as C#, or null when it cannot be written as one.</summary>
     static string? WriteDefault(IParameterSymbol parameter) {
         var type = parameter.Type;
+        if (type.TypeKind == TypeKind.Dynamic) return null; // Passing it on would make the call dynamic.
         // [Optional] without a value gives default, except that object gets Type.Missing.
-        if (!parameter.HasExplicitDefaultValue) return type.SpecialType == SpecialType.System_Object || type.TypeKind == TypeKind.Dynamic ? null : "default";
+        if (!parameter.HasExplicitDefaultValue) return type.SpecialType == SpecialType.System_Object ? null : "default";
 
         object? value = parameter.ExplicitDefaultValue;
         if (value is null) return "default";
-        if (value is DateTime || (type.IsReferenceType && value is not string)) return null; // Only possible through attributes.
+        if (value is DateTime || (type.IsReferenceType && type.SpecialType != SpecialType.System_String)) return null; // Only possible through attributes.
 
         if (type is INamedTypeSymbol { OriginalDefinition.SpecialType: SpecialType.System_Nullable_T } nullable) type = nullable.TypeArguments[0];
         string literal = SymbolDisplay.FormatPrimitive(value, quoteStrings: true, useHexadecimalNumbers: false)!;

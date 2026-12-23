@@ -503,8 +503,8 @@ but silently runs a *different* closure once the object has been lent out again.
 
 ### When Scoped does not work
 
-Some methods cannot be given an extra overload. The generator then reports error
-`CLOSURES001` with the reason. This happens for:
+Some methods cannot be given an extra overload. You then get error `CLOSURES001` with the
+reason. This happens for:
 
 - static methods, such as `Parallel.For`, and constructors
 - generic methods, including most of LINQ; read [Lazy LINQ and async methods](#lazy-linq-and-async-methods) first
@@ -512,6 +512,10 @@ Some methods cannot be given an extra overload. The generator then reports error
 - methods or types that are `private` or `protected`
 - methods on a struct that is not `readonly`
 - types that contain a type parameter of the surrounding class or method
+- types declared `file`
+
+You also get it when a variable or a conditional expression is the argument and no overload
+for it exists. Write `closure.Scoped()` directly as the argument there.
 
 If a closure's own lambda contains another `.Scoped()` call, the compiler may not be able to
 infer the closure's types. Write them out, for example `Closure.Func<int, Enemy, bool>(...)`.
@@ -633,7 +637,7 @@ be called too late. It looks at the type the method or the `UseScoped` callback 
 
 ```csharp
 // CLOSURES002: Where calls the delegate when the result is enumerated, after UseScoped has returned.
-var weak = closure.UseScoped(enemies, static (enemies, isWeak) => enemies.Where(isWeak));
+var lazy = closure.UseScoped(enemies, static (enemies, isWeak) => enemies.Where(isWeak));
 
 // Fine: ToList calls it inside the callback.
 var weak = closure.UseScoped(enemies, static (enemies, isWeak) => enemies.Where(isWeak).ToList());

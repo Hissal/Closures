@@ -7,9 +7,6 @@ namespace Closures.Generators;
 internal static class SourceWriter {
     public const string BoxNamespace = "Closures.Generated";
 
-    /// <summary>Name of the overload's receiver parameter.</summary>
-    public const string Receiver = "__self";
-
     static readonly SymbolDisplayFormat s_type = SymbolDisplayFormat.FullyQualifiedFormat;
     static readonly SymbolDisplayFormat s_annotatedType = s_type.AddMiscellaneousOptions(
         SymbolDisplayMiscellaneousOptions.IncludeNullableReferenceTypeModifier);
@@ -20,12 +17,22 @@ internal static class SourceWriter {
     /// <summary>The type that declares the method, or that an extension method extends.</summary>
     public static ITypeSymbol ReceiverType(IMethodSymbol method) => method.ReducedFrom?.Parameters[0].Type ?? method.ContainingType;
 
+    /// <summary>Name of the overload's receiver parameter.</summary>
+    public static string ReceiverName(IMethodSymbol method) => Unused("__self", method);
+
+    /// <summary>A name that no parameter of the method starts with, as the overload keeps those names.</summary>
+    static string Unused(string name, IMethodSymbol method) {
+        while (method.Parameters.Any(parameter => parameter.Name.StartsWith(name, StringComparison.Ordinal))) name += "_";
+        return name;
+    }
+
     public static Overload Write(IMethodSymbol method, ImmutableArray<PassedParameter> parameters, string callNamespace) {
         var boxes = ImmutableArray.CreateBuilder<Box>();
         var contexts = new List<string>();
         var declared = new List<string>();
         var passed = new List<string>();
         string open = "", close = "";
+        string receiver = ReceiverName(method), boxPrefix = Unused("__box", method), contextPrefix = Unused("TContext", method);
 
         foreach (var (parameter, scoped, attributes, defaultValue) in parameters) {
             string name = "@" + parameter.Name;
@@ -43,27 +50,28 @@ internal static class SourceWriter {
             }
 
             int index = contexts.Count;
-            string context = "TContext" + index;
+            string context = contextPrefix + index;
             contexts.Add(context);
+            string boxName = boxPrefix + index;
             var box = WriteBox((INamedTypeSymbol)parameter.Type, scoped);
             boxes.Add(box);
 
             declared.Add($"global::Closures.Scoped<{ClosureType(scoped, context)}> {name}{suffix}");
-            passed.Add($"{name}: __box{index}.Delegate");
-            open += $"        var __box{index} = global::{BoxNamespace}.{box.Name}<{context}>.Rent({name}.Closure);\n        try {{\n";
-            close = $"        }}\n        finally {{\n            __box{index}.Return();\n        }}\n" + close;
+            passed.Add($"{name}: {boxName}.Delegate");
+            open += $"        var {boxName} = global::{BoxNamespace}.{box.Name}<{context}>.Rent({name}.Closure);\n        try {{\n";
+            close = $"        }}\n        finally {{\n            {boxName}.Return();\n        }}\n" + close;
         }
 
         string target = method.ReducedFrom is { } extension
-            ? $"{extension.ContainingType.ToDisplayString(s_type)}.@{method.Name}({Receiver}, "
-            : $"{Receiver}.@{method.Name}(";
+            ? $"{extension.ContainingType.ToDisplayString(s_type)}.@{method.Name}({receiver}, "
+            : $"{receiver}.@{method.Name}(";
         // The result keeps its nullability, so callers still get null warnings. Parameters
         // have none, so the closure's own annotations never cause a warning.
         string source = $$"""
             #nullable enable annotations
                 internal static {{(method.ReturnsVoid ? "void" : method.ReturnType.ToDisplayString(s_annotatedType))}}
             #nullable disable annotations
-                @{{method.Name}}<{{string.Join(", ", contexts)}}>(this {{ReceiverType(method).ToDisplayString(s_type)}} {{Receiver}}, {{string.Join(", ", declared)}}) {
+                @{{method.Name}}<{{string.Join(", ", contexts)}}>(this {{ReceiverType(method).ToDisplayString(s_type)}} {{receiver}}, {{string.Join(", ", declared)}}) {
             {{open}}            {{(method.ReturnsVoid ? "" : "return ")}}{{target}}{{string.Join(", ", passed)}});
             {{close}}    }
 
