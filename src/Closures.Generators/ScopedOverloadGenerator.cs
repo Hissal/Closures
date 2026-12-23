@@ -16,6 +16,9 @@ public sealed class ScopedOverloadGenerator : IIncrementalGenerator {
     /// <summary>Name of the step whose results decide whether the output is regenerated.</summary>
     public const string OverloadsStep = "Overloads";
 
+    /// <summary>Name of the class the overloads are generated in.</summary>
+    internal const string OverloadsClass = "ClosuresScopedOverloads";
+
     static readonly DiagnosticDescriptor s_unsupportedCall = new(
         id: "CLOSURES001",
         title: "This call cannot take a closure from Scoped()",
@@ -70,7 +73,7 @@ public sealed class ScopedOverloadGenerator : IIncrementalGenerator {
         foreach (var group in overloads.GroupBy(static overload => overload.Namespace)) {
             source.Append('\n');
             if (group.Key.Length > 0) source.Append("namespace ").Append(group.Key).Append(" {\n");
-            source.Append("internal static class ClosuresScopedOverloads {\n");
+            source.Append("internal static class ").Append(OverloadsClass).Append(" {\n");
             foreach (var overload in group) source.Append(overload.Source);
             source.Append("}\n");
             if (group.Key.Length > 0) source.Append("}\n");

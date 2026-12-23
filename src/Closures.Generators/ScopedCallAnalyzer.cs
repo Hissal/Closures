@@ -72,7 +72,7 @@ internal static class ScopedCallAnalyzer {
             && model.GetMemberGroup(factory, cancellation).Any(static method => IsInClosures(method.ContainingType));
     }
 
-    static bool IsInClosures(ITypeSymbol? type) =>
+    public static bool IsInClosures(ITypeSymbol? type) =>
         type?.ContainingNamespace is { Name: "Closures", ContainingNamespace.IsGlobalNamespace: true };
 
     static ScopedArgument? ReadScoped(ITypeSymbol type) {

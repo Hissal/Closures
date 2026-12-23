@@ -574,6 +574,36 @@ also affects calls that have not happened yet. **Do not use one slot** for sever
 calls that each need their own context; create a slot for each, or use `Once`. Access is not
 synchronized, so do not set the context while another thread may be calling the delegate.
 
+### Warnings about late calls
+
+The package warns with `CLOSURES002` when a delegate from `Scoped` or `UseScoped` will probably
+be called too late. It looks at the type the method or the `UseScoped` callback returns. A
+`Task`, `ValueTask`, `IEnumerable`, `IEnumerator`, `IQueryable`, `IOrderedEnumerable`,
+`IAsyncEnumerable` or `IAsyncEnumerator` usually still needs the delegate afterwards. An
+`async void` callback gets the warning too.
+
+```csharp
+// CLOSURES002: Where calls the delegate when the result is enumerated, after UseScoped has returned.
+var weak = closure.UseScoped(enemies, static (enemies, isWeak) => enemies.Where(isWeak));
+
+// Fine: ToList calls it inside the callback.
+var weak = closure.UseScoped(enemies, static (enemies, isWeak) => enemies.Where(isWeak).ToList());
+```
+
+If you cannot finish the work inside the callback, pass `closure.Once()` when the delegate is
+called exactly once, or `closure.ToAction()` or `closure.ToFunc()` otherwise.
+
+If you know that the method calls the delegate only before it returns, turn the warning off there:
+
+```csharp
+#pragma warning disable CLOSURES002 // Load calls the filter before its first await.
+await assets.Load(closure.Scoped());
+#pragma warning restore CLOSURES002
+```
+
+No warning does not mean the call is safe: a method that stores the delegate and returns
+`void` looks like any other. Use `DetectLateCalls` to find those.
+
 ### Finding delegates that are called too late
 
 If you are not sure how a method uses a delegate from `Scoped`, `UseScoped` or `Once`, turn on

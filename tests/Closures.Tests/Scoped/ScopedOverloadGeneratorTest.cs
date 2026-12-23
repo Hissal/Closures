@@ -19,7 +19,7 @@ public class ScopedOverloadGeneratorTest {
             .Select(path => MetadataReference.CreateFromFile(path)),
     ];
 
-    static CSharpCompilation Compile(string source, string name = "App", params MetadataReference[] more) => CSharpCompilation.Create(
+    internal static CSharpCompilation Compile(string source, string name = "App", params MetadataReference[] more) => CSharpCompilation.Create(
         name,
         [CSharpSyntaxTree.ParseText("using System; using System.Collections.Generic; using Closures;\n" + source, s_parseOptions, path: "App.cs")],
         s_references.AddRange(more),
@@ -30,7 +30,7 @@ public class ScopedOverloadGeneratorTest {
         parseOptions: s_parseOptions,
         driverOptions: new GeneratorDriverOptions(IncrementalGeneratorOutputKind.None, trackIncrementalGeneratorSteps: true));
 
-    static (Compilation Output, ImmutableArray<Diagnostic> FromGenerator) Run(CSharpCompilation compilation) {
+    internal static (Compilation Output, ImmutableArray<Diagnostic> FromGenerator) Run(CSharpCompilation compilation) {
         CreateDriver().RunGeneratorsAndUpdateCompilation(compilation, out var output, out var diagnostics);
         return (output, diagnostics);
     }
