@@ -663,8 +663,8 @@ delegates that return a value, use `ClosureFuncMap`.
 - **Create it in the constructor**, or in `Awake` for a `MonoBehaviour`: C# does not allow
   `this` in a field initializer.
 - **It pays off when keys come back**, such as pooled objects. The first use of a key allocates
-  about as much as a capturing lambda, and later uses allocate nothing. For keys that never come
-  back, use `ToAction`.
+  more than a capturing lambda (about 160 B on .NET 10), and later uses allocate nothing. For
+  keys that never come back, use `ToAction`.
 - **There is nothing to release.** The map does not keep its keys alive. Keys must be objects
   and are compared by reference, even when they override `Equals`.
 - **The event itself can still allocate.** Adding a handler to an event that already has one

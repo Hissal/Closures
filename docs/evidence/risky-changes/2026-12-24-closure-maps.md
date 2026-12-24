@@ -22,13 +22,15 @@ Data source: `RecurringKeyBenchmarks`, 1,000 items that come back; each use is `
 | Time per use | 94.3 ns | 94.2 ns | 106.8 ns | 47.4 ns |
 | Allocated per use | 96 B | 104 B | 0 B | 0 B |
 
+The first use of a key allocated 162 B on average over 100,000 new keys, the growth of the table included, measured with the packed library.
+
 The errors are as large as the times (125 to 152 ns for the first three), so this run does not rank the lambda, `ToAction` and the map. The allocations are exact.
 
 ## Reports
 None.
 
 ## Verdict
-The map removes the allocation for keys that come back, at a time close to a capturing lambda. No use of it can reach another key's context. Keys that never come back gain nothing.
+The map removes the allocation for keys that come back, at a time close to a capturing lambda. No use of it can reach another key's context. Keys that never come back allocate more than with `ToAction`.
 
 ## Approval
 Owner (@Hissal): approved the API on 2026-12-24 during triage of #37.
