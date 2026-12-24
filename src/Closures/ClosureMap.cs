@@ -3,23 +3,25 @@
 namespace Closures;
 
 /// <summary>
-/// Gives each key object one permanent delegate that invokes the callback with the context
-/// and that key. Asking again for the same key returns the same delegate without allocating,
-/// so an event handler can be removed again.
+/// Gives each key object its own delegate that invokes the callback with the context and that
+/// key. Asking again for the same key returns the same delegate for as long as anything holds
+/// it, such as an event it was added to, so an event handler can be removed again.
 /// </summary>
 /// <remarks>
 /// <para>
 /// Create the map once, for example in a field, and reuse it: another map gives other
-/// delegates. Only creating the map and the first lookup of a key allocate, so a map pays off
-/// when the same keys come back.
+/// delegates. Creating the map and the first lookup of a key allocate, so a map pays off when
+/// it lives long and the same keys come back. Later lookups do not allocate, except that a
+/// delegate nothing held during a garbage collection is created again at the next lookup.
 /// </para>
 /// <para>
 /// A delegate belongs to one context and one key for ever. It may be stored and called any
 /// number of times, at any time and from any thread.
 /// </para>
 /// <para>
-/// The map does not keep its keys alive, so there is nothing to release. A delegate does keep
-/// its key and the context alive while something else, such as an event, holds it.
+/// The map does not keep its keys alive, and a key does not keep the map or its context alive,
+/// so there is nothing to release. A delegate does keep its key and the context alive while
+/// something, such as an event, holds it.
 /// </para>
 /// </remarks>
 /// <typeparam name="TContext">The type of the context, shared by all delegates of the map.</typeparam>
@@ -27,8 +29,7 @@ namespace Closures;
 public sealed class ClosureActionMap<TContext, TKey> where TKey : class {
     readonly TContext context;
     readonly Action<TContext, TKey> callback;
-    readonly ConditionalWeakTable<TKey, Action> delegates = new();
-    readonly ConditionalWeakTable<TKey, Action>.CreateValueCallback create;
+    readonly ConditionalWeakTable<TKey, WeakDelegate<Action>> delegates = new();
 
     /// <summary>Creates a map whose delegates invoke <paramref name="callback"/>.</summary>
     /// <param name="context">The context every call receives.</param>
@@ -37,15 +38,22 @@ public sealed class ClosureActionMap<TContext, TKey> where TKey : class {
     public ClosureActionMap(TContext context, Action<TContext, TKey> callback) {
         this.context = context;
         this.callback = callback ?? throw new ArgumentNullException(nameof(callback));
-        create = key => () => this.callback(this.context, key);
     }
 
     /// <summary>
-    /// The delegate for <paramref name="key"/>. Always the same object for the same key, also
-    /// when several threads ask for it at once.
+    /// The delegate for <paramref name="key"/>. The same object every time while anything holds
+    /// it, also when several threads ask for it at once.
     /// </summary>
     /// <exception cref="ArgumentNullException"><paramref name="key"/> is null.</exception>
-    public Action this[TKey key] => delegates.GetValue(key, create);
+    public Action this[TKey key] {
+        get {
+            var entry = delegates.GetValue(key, static _ => new());
+            return entry.TryGet(out var current) ? current : entry.GetOrSet(Create(key));
+        }
+    }
+
+    // Separate from the indexer, where the captured key would allocate on every lookup.
+    Action Create(TKey key) => () => callback(context, key);
 }
 
 /// <inheritdoc cref="ClosureActionMap{TContext, TKey}"/>
@@ -55,8 +63,7 @@ public sealed class ClosureActionMap<TContext, TKey> where TKey : class {
 public sealed class ClosureActionMap<TContext, TKey, TArg> where TKey : class {
     readonly TContext context;
     readonly Action<TContext, TKey, TArg> callback;
-    readonly ConditionalWeakTable<TKey, Action<TArg>> delegates = new();
-    readonly ConditionalWeakTable<TKey, Action<TArg>>.CreateValueCallback create;
+    readonly ConditionalWeakTable<TKey, WeakDelegate<Action<TArg>>> delegates = new();
 
     /// <summary>Creates a map whose delegates invoke <paramref name="callback"/>.</summary>
     /// <param name="context">The context every call receives.</param>
@@ -65,15 +72,22 @@ public sealed class ClosureActionMap<TContext, TKey, TArg> where TKey : class {
     public ClosureActionMap(TContext context, Action<TContext, TKey, TArg> callback) {
         this.context = context;
         this.callback = callback ?? throw new ArgumentNullException(nameof(callback));
-        create = key => arg => this.callback(this.context, key, arg);
     }
 
     /// <summary>
-    /// The delegate for <paramref name="key"/>. Always the same object for the same key, also
-    /// when several threads ask for it at once.
+    /// The delegate for <paramref name="key"/>. The same object every time while anything holds
+    /// it, also when several threads ask for it at once.
     /// </summary>
     /// <exception cref="ArgumentNullException"><paramref name="key"/> is null.</exception>
-    public Action<TArg> this[TKey key] => delegates.GetValue(key, create);
+    public Action<TArg> this[TKey key] {
+        get {
+            var entry = delegates.GetValue(key, static _ => new());
+            return entry.TryGet(out var current) ? current : entry.GetOrSet(Create(key));
+        }
+    }
+
+    // Separate from the indexer, where the captured key would allocate on every lookup.
+    Action<TArg> Create(TKey key) => arg => callback(context, key, arg);
 }
 
 /// <inheritdoc cref="ClosureActionMap{TContext, TKey}"/>
@@ -83,8 +97,7 @@ public sealed class ClosureActionMap<TContext, TKey, TArg> where TKey : class {
 public sealed class ClosureFuncMap<TContext, TKey, TResult> where TKey : class {
     readonly TContext context;
     readonly Func<TContext, TKey, TResult> callback;
-    readonly ConditionalWeakTable<TKey, Func<TResult>> delegates = new();
-    readonly ConditionalWeakTable<TKey, Func<TResult>>.CreateValueCallback create;
+    readonly ConditionalWeakTable<TKey, WeakDelegate<Func<TResult>>> delegates = new();
 
     /// <summary>Creates a map whose delegates invoke <paramref name="callback"/>.</summary>
     /// <param name="context">The context every call receives.</param>
@@ -93,15 +106,22 @@ public sealed class ClosureFuncMap<TContext, TKey, TResult> where TKey : class {
     public ClosureFuncMap(TContext context, Func<TContext, TKey, TResult> callback) {
         this.context = context;
         this.callback = callback ?? throw new ArgumentNullException(nameof(callback));
-        create = key => () => this.callback(this.context, key);
     }
 
     /// <summary>
-    /// The delegate for <paramref name="key"/>. Always the same object for the same key, also
-    /// when several threads ask for it at once.
+    /// The delegate for <paramref name="key"/>. The same object every time while anything holds
+    /// it, also when several threads ask for it at once.
     /// </summary>
     /// <exception cref="ArgumentNullException"><paramref name="key"/> is null.</exception>
-    public Func<TResult> this[TKey key] => delegates.GetValue(key, create);
+    public Func<TResult> this[TKey key] {
+        get {
+            var entry = delegates.GetValue(key, static _ => new());
+            return entry.TryGet(out var current) ? current : entry.GetOrSet(Create(key));
+        }
+    }
+
+    // Separate from the indexer, where the captured key would allocate on every lookup.
+    Func<TResult> Create(TKey key) => () => callback(context, key);
 }
 
 /// <inheritdoc cref="ClosureActionMap{TContext, TKey}"/>
@@ -112,8 +132,7 @@ public sealed class ClosureFuncMap<TContext, TKey, TResult> where TKey : class {
 public sealed class ClosureFuncMap<TContext, TKey, TArg, TResult> where TKey : class {
     readonly TContext context;
     readonly Func<TContext, TKey, TArg, TResult> callback;
-    readonly ConditionalWeakTable<TKey, Func<TArg, TResult>> delegates = new();
-    readonly ConditionalWeakTable<TKey, Func<TArg, TResult>>.CreateValueCallback create;
+    readonly ConditionalWeakTable<TKey, WeakDelegate<Func<TArg, TResult>>> delegates = new();
 
     /// <summary>Creates a map whose delegates invoke <paramref name="callback"/>.</summary>
     /// <param name="context">The context every call receives.</param>
@@ -122,13 +141,20 @@ public sealed class ClosureFuncMap<TContext, TKey, TArg, TResult> where TKey : c
     public ClosureFuncMap(TContext context, Func<TContext, TKey, TArg, TResult> callback) {
         this.context = context;
         this.callback = callback ?? throw new ArgumentNullException(nameof(callback));
-        create = key => arg => this.callback(this.context, key, arg);
     }
 
     /// <summary>
-    /// The delegate for <paramref name="key"/>. Always the same object for the same key, also
-    /// when several threads ask for it at once.
+    /// The delegate for <paramref name="key"/>. The same object every time while anything holds
+    /// it, also when several threads ask for it at once.
     /// </summary>
     /// <exception cref="ArgumentNullException"><paramref name="key"/> is null.</exception>
-    public Func<TArg, TResult> this[TKey key] => delegates.GetValue(key, create);
+    public Func<TArg, TResult> this[TKey key] {
+        get {
+            var entry = delegates.GetValue(key, static _ => new());
+            return entry.TryGet(out var current) ? current : entry.GetOrSet(Create(key));
+        }
+    }
+
+    // Separate from the indexer, where the captured key would allocate on every lookup.
+    Func<TArg, TResult> Create(TKey key) => arg => callback(context, key, arg);
 }

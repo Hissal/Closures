@@ -64,6 +64,28 @@ public class ClosureMapTest {
         public void RaiseWithArg(int arg) => RaisedWithArg?.Invoke(arg);
         public int? Ask() => Asked?.Invoke();
         public int? AskWithArg(int arg) => AskedWithArg?.Invoke(arg);
+
+        /// <summary>Adds the handler to the event of its type.</summary>
+        public void Add(Delegate handler) {
+            switch (handler) {
+                case Action action: Raised += action; break;
+                case Action<int> action: RaisedWithArg += action; break;
+                case Func<int> func: Asked += func; break;
+                case Func<int, int> func: AskedWithArg += func; break;
+                default: throw new ArgumentException("No event has this type.", nameof(handler));
+            }
+        }
+
+        /// <summary>Removes the handler from the event of its type.</summary>
+        public void Remove(Delegate handler) {
+            switch (handler) {
+                case Action action: Raised -= action; break;
+                case Action<int> action: RaisedWithArg -= action; break;
+                case Func<int> func: Asked -= func; break;
+                case Func<int, int> func: AskedWithArg -= func; break;
+                default: throw new ArgumentException("No event has this type.", nameof(handler));
+            }
+        }
     }
 
     [Test]
@@ -120,43 +142,44 @@ public class ClosureMapTest {
         Assert.That((subscribed, publisher.AskWithArg(100)), Is.EqualTo(((int?)111, (int?)null)));
     }
 
-    // Rules every map type follows. Each case creates a map and returns its indexer.
+    // Rules every map type follows. Each case creates a map for a context and returns its indexer.
 
     static IEnumerable<TestCaseData> MapTypes() {
-        yield return Case("ActionMap", static () => {
-            var map = new ClosureActionMap<int, Key>(0, static (_, _) => { });
+        yield return Case("ActionMap", static context => {
+            var map = new ClosureActionMap<object?, Key>(context, static (_, _) => { });
             return key => map[key];
         });
-        yield return Case("ActionMapWithArg", static () => {
-            var map = new ClosureActionMap<int, Key, int>(0, static (_, _, _) => { });
+        yield return Case("ActionMapWithArg", static context => {
+            var map = new ClosureActionMap<object?, Key, int>(context, static (_, _, _) => { });
             return key => map[key];
         });
-        yield return Case("FuncMap", static () => {
-            var map = new ClosureFuncMap<int, Key, int>(0, static (_, _) => 0);
+        yield return Case("FuncMap", static context => {
+            var map = new ClosureFuncMap<object?, Key, int>(context, static (_, _) => 0);
             return key => map[key];
         });
-        yield return Case("FuncMapWithArg", static () => {
-            var map = new ClosureFuncMap<int, Key, int, int>(0, static (_, _, _) => 0);
+        yield return Case("FuncMapWithArg", static context => {
+            var map = new ClosureFuncMap<object?, Key, int, int>(context, static (_, _, _) => 0);
             return key => map[key];
         });
 
-        static TestCaseData Case(string name, Func<Func<Key, Delegate>> createMap) =>
+        static TestCaseData Case(string name, Func<object?, Func<Key, Delegate>> createMap) =>
             new TestCaseData(createMap).SetArgDisplayNames(name);
     }
 
     [TestCaseSource(nameof(MapTypes))]
-    public void SameKey_ReturnsSameDelegate(Func<Func<Key, Delegate>> createMap) {
-        var map = createMap();
+    public void SameKey_ReturnsSameDelegate(Func<object?, Func<Key, Delegate>> createMap) {
+        var map = createMap(null);
         var first = map(KeyA);
         map(KeyB);
 
         Assert.That(map(KeyA), Is.SameAs(first));
         Assert.That(map(KeyA), Is.SameAs(first));
+        GC.KeepAlive(first); // The map alone does not hold it.
     }
 
     [TestCaseSource(nameof(MapTypes))]
-    public void EqualButDistinctKeys_GetDifferentDelegates(Func<Func<Key, Delegate>> createMap) {
-        var map = createMap();
+    public void EqualButDistinctKeys_GetDifferentDelegates(Func<object?, Func<Key, Delegate>> createMap) {
+        var map = createMap(null);
         Key key = new("same"), equalKey = new("same");
         Assume.That(key, Is.EqualTo(equalKey));
 
@@ -164,23 +187,23 @@ public class ClosureMapTest {
     }
 
     [TestCaseSource(nameof(MapTypes))]
-    public void TwoMaps_SharingAKey_GiveDifferentDelegates(Func<Func<Key, Delegate>> createMap) {
-        Func<Key, Delegate> first = createMap(), second = createMap();
+    public void TwoMaps_SharingAKey_GiveDifferentDelegates(Func<object?, Func<Key, Delegate>> createMap) {
+        Func<Key, Delegate> first = createMap(null), second = createMap(null);
 
         Assert.That(ReferenceEquals(first(KeyA), second(KeyA)), Is.False);
     }
 
     [TestCaseSource(nameof(MapTypes))]
-    public void NullKey_Throws(Func<Func<Key, Delegate>> createMap) {
-        var map = createMap();
+    public void NullKey_Throws(Func<object?, Func<Key, Delegate>> createMap) {
+        var map = createMap(null);
 
         Assert.That(() => map(null!), Throws.ArgumentNullException.With.Property("ParamName").EqualTo("key"));
     }
 
     [TestCaseSource(nameof(MapTypes))]
-    public void ConcurrentFirstLookups_ReturnSameDelegate(Func<Func<Key, Delegate>> createMap) {
+    public void ConcurrentFirstLookups_ReturnSameDelegate(Func<object?, Func<Key, Delegate>> createMap) {
         const int threads = 4, rounds = 5_000;
-        var map = createMap();
+        var map = createMap(null);
         var keys = Enumerable.Range(0, rounds).Select(static i => new Key(i.ToString())).ToArray();
         var found = new Delegate[threads][];
         using var barrier = new Barrier(threads);
@@ -202,10 +225,10 @@ public class ClosureMapTest {
     // Allocation and garbage collection.
 
     [TestCaseSource(nameof(MapTypes))]
-    public void LookingUpKnownKeys_DoesNotAllocate(Func<Func<Key, Delegate>> createMap) {
-        var map = createMap();
+    public void LookingUpKnownKeys_DoesNotAllocate(Func<object?, Func<Key, Delegate>> createMap) {
+        var map = createMap(null);
         var keys = Enumerable.Range(0, 100).Select(static i => new Key(i.ToString())).ToArray();
-        foreach (var key in keys) map(key);
+        var held = keys.Select(map).ToArray(); // A collection drops delegates that nothing holds.
 
         long before = GC.GetAllocatedBytesForCurrentThread();
         for (int round = 0; round < 10; round++)
@@ -213,6 +236,59 @@ public class ClosureMapTest {
         long allocated = GC.GetAllocatedBytesForCurrentThread() - before;
 
         Assert.That(allocated, Is.Zero);
+        GC.KeepAlive(held);
+    }
+
+    /// <summary>Several rounds, because a dropped map frees its table in a finalizer.</summary>
+    static void CollectGarbage() {
+        for (int i = 0; i < 3; i++) {
+            GC.Collect(GC.MaxGeneration, GCCollectionMode.Forced, blocking: true, compacting: true);
+            GC.WaitForPendingFinalizers();
+        }
+    }
+
+    [TestCaseSource(nameof(MapTypes))]
+    public void HandlerAddedBeforeCollection_CanBeRemovedAfterIt(Func<object?, Func<Key, Delegate>> createMap) {
+        var map = createMap(null);
+        var publisher = new Publisher();
+
+        publisher.Add(map(KeyA));
+        CollectGarbage();
+        publisher.Remove(map(KeyA));
+
+        Assert.That(publisher.HasSubscribers, Is.False);
+    }
+
+    /// <summary>Keeps a map in a field, with itself as the context.</summary>
+    sealed class Owner {
+        readonly Func<Key, Delegate> map;
+
+        public Owner(Func<object?, Func<Key, Delegate>> createMap) => map = createMap(this);
+        public void Subscribe(Publisher publisher, Key key) => publisher.Add(map(key));
+        public void Unsubscribe(Publisher publisher, Key key) => publisher.Remove(map(key));
+    }
+
+    /// <summary>Not inlined, so that no local of the test keeps an owner alive.</summary>
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    static WeakReference[] UseAndDropOwners(Func<object?, Func<Key, Delegate>> createMap, Publisher publisher, Key key) =>
+        Enumerable.Range(0, 100).Select(_ => {
+            var owner = new Owner(createMap);
+            owner.Subscribe(publisher, key);
+            owner.Unsubscribe(publisher, key);
+            return new WeakReference(owner);
+        }).ToArray();
+
+    [TestCaseSource(nameof(MapTypes))]
+    public void DroppedOwners_AreCollected_WhileSharedKeyIsAlive(Func<object?, Func<Key, Delegate>> createMap) {
+        var publisher = new Publisher();
+        var key = new Key("shared");
+        var owners = UseAndDropOwners(createMap, publisher, key);
+
+        CollectGarbage();
+
+        Assert.That(owners.Count(static owner => owner.IsAlive), Is.Zero);
+        GC.KeepAlive(key);
+        GC.KeepAlive(publisher);
     }
 
     /// <summary>Not inlined, so that no local of the test keeps the key alive.</summary>
@@ -223,11 +299,11 @@ public class ClosureMapTest {
     }
 
     [TestCaseSource(nameof(MapTypes))]
-    public void DroppedKey_IsCollected_WhileMapIsAlive(Func<Func<Key, Delegate>> createMap) {
-        var map = createMap();
+    public void DroppedKey_IsCollected_WhileMapIsAlive(Func<object?, Func<Key, Delegate>> createMap) {
+        var map = createMap(null);
         var (key, handler) = LookUpNewKey(map);
 
-        GC.Collect(GC.MaxGeneration, GCCollectionMode.Forced, blocking: true, compacting: true);
+        CollectGarbage();
 
         Assert.That((key.IsAlive, handler.IsAlive), Is.EqualTo((false, false)));
         GC.KeepAlive(map);
@@ -242,7 +318,7 @@ public class ClosureMapTest {
     public void Delegate_StaysValid_AfterMapAndKeyAreDropped() {
         var handler = LookUpInDroppedMap();
 
-        GC.Collect(GC.MaxGeneration, GCCollectionMode.Forced, blocking: true, compacting: true);
+        CollectGarbage();
 
         Assert.That(handler(), Is.EqualTo("context kept"));
     }

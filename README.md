@@ -446,7 +446,7 @@ method calls the delegate:
 | Before it returns | [`Scoped`](#passing-a-closure-without-allocating), or [`UseScoped`](#when-scoped-does-not-work) where `Scoped` gives an error | No |
 | Exactly once, later, on any thread | [`Once`](#passing-a-closure-that-is-called-once-later) | No |
 | Many times, or you need to unsubscribe | [`ClosureActionSlot`](#reusing-one-delegate-for-many-calls) | No, only the slot itself |
-| Many times, with a different context per use | [`ClosureActionMap`](#one-delegate-for-each-key), when the contexts come back | No, only the first use of each key |
+| Many times, with a different context per use | [`ClosureActionMap`](#one-delegate-for-each-key), when the contexts come back | Rarely: the first use of each key, and the next one after a garbage collection if nothing held the delegate |
 | You don't know | [`ToAction` / `ToFunc`](#converting-to-a-new-delegate) | Yes, but always safe |
 
 ### Converting to a new delegate
@@ -633,7 +633,7 @@ context while another thread may be calling the delegate.
 
 Use a `ClosureActionMap` when one owner handles events of many objects and the handler needs to
 know which object it was. You declare the callback once, and the map gives each object, the
-key, its own permanent delegate:
+key, its own delegate:
 
 ```csharp
 class Inventory {
@@ -663,10 +663,16 @@ delegates that return a value, use `ClosureFuncMap`.
 - **Create it in the constructor**, or in `Awake` for a `MonoBehaviour`: C# does not allow
   `this` in a field initializer.
 - **It pays off when keys come back**, such as pooled objects. The first use of a key allocates
-  more than a capturing lambda (about 160 B on .NET 10), and later uses allocate nothing. For
-  keys that never come back, use `ToAction`.
-- **There is nothing to release.** The map does not keep its keys alive. Keys must be objects
-  and are compared by reference, even when they override `Equals`.
+  about 200 B on .NET 10, twice as much as a capturing lambda, and later uses normally allocate
+  nothing. For keys that never come back, use `ToAction`.
+- **A garbage collection drops delegates that nothing holds.** A key that is not subscribed
+  during a collection allocates once more at its next use, about 100 B. A subscribed handler
+  stays the same delegate, so `-=` always removes it.
+- **One map per short-lived object can cost more than it saves.** Creating a map takes about
+  370 B and 2 µs on .NET 10, as much as several capturing lambdas.
+- **There is nothing to release.** The map does not keep its keys alive, and a key does not keep
+  the map or its context alive. Keys must be objects and are compared by reference, even when
+  they override `Equals`.
 - **The event itself can still allocate.** Adding a handler to an event that already has one
   allocates in C#, whichever delegate you add.
 
@@ -680,10 +686,10 @@ come back, and gives these times per object:
 
 | Method          | Mean   | Allocated |
 |-----------------|-------:|----------:|
-| CapturingLambda |  94 ns |      96 B |
-| ToAction        |  94 ns |     104 B |
-| Map             | 107 ns |         - |
-| SlotPerItem     |  47 ns |         - |
+| CapturingLambda |  85 ns |      96 B |
+| ToAction        |  91 ns |     104 B |
+| Map             | 100 ns |         - |
+| SlotPerItem     |  51 ns |         - |
 
 These are rough numbers from a short run (.NET 10); the first three are within the noise of
 each other. `SlotPerItem` is described [below](#when-a-pooled-object-has-one-owner-at-a-time).
