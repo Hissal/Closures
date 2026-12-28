@@ -446,6 +446,7 @@ method calls the delegate:
 | Before it returns | [`Scoped`](#passing-a-closure-without-allocating), or [`UseScoped`](#when-scoped-does-not-work) where `Scoped` gives an error | No |
 | Exactly once, later, on any thread | [`Once`](#passing-a-closure-that-is-called-once-later) | No |
 | Many times, or you need to unsubscribe | [`ClosureActionSlot`](#reusing-one-delegate-for-many-calls) | No, only the slot itself |
+| Many times, with a different context per use | [`ClosureActionMap`](#one-delegate-for-each-key), when the contexts come back | Rarely: the first use of each key, and the next one after a garbage collection if nothing held the delegate |
 | You don't know | [`ToAction` / `ToFunc`](#converting-to-a-new-delegate) | Yes, but always safe |
 
 ### Converting to a new delegate
@@ -474,7 +475,7 @@ actionWithArg.Invoke(5); // Output: Context: 10, Arg: 5
 > converted closure in memory until `ClosureManager.ClearCache()` is called. Pick a
 > replacement from the table above. In particular, `event -= closure.AsAction()` worked only
 > because of that cache. `event -= closure.ToAction()` compiles but removes nothing, because
-> each call returns a new delegate; use a `ClosureActionSlot` there.
+> each call returns a new delegate; use a `ClosureActionSlot` or a `ClosureActionMap` there.
 
 ### Passing a closure without allocating
 
@@ -624,8 +625,127 @@ For closures that return a value, use `ClosureFuncSlot` and its `Func` property.
 
 Each slot has one context, shared by every place its delegate was passed to. Changing it
 also affects calls that have not happened yet. **Do not use one slot** for several pending
-calls that each need their own context; create a slot for each, or use `Once`. Access is not
-synchronized, so do not set the context while another thread may be calling the delegate.
+calls that each need their own context; create a slot for each, use `Once`, or use a
+[`ClosureActionMap`](#one-delegate-for-each-key). Access is not synchronized, so do not set the
+context while another thread may be calling the delegate.
+
+### One delegate for each key
+
+Use a `ClosureActionMap` when one owner handles events of many objects and the handler needs to
+know which object it was. You declare the callback once, and the map gives each object, the
+key, its own delegate:
+
+```csharp
+class Inventory {
+    readonly List<Item> items = new();
+    readonly ClosureActionMap<Inventory, Item> onDisposed;
+
+    public Inventory() =>
+        onDisposed = new(this, static (inventory, item) => inventory.Remove(item));
+
+    public void Add(Item item) {
+        items.Add(item);
+        item.Disposed += onDisposed[item];
+    }
+
+    public void Remove(Item item) {
+        items.Remove(item);
+        item.Disposed -= onDisposed[item]; // The same delegate that += added.
+    }
+}
+```
+
+For delegates that take an argument, use `ClosureActionMap<TContext, TKey, TArg>`. For
+delegates that return a value, use `ClosureFuncMap`.
+
+- **Keep the map in a field.** A new map gives different delegates, so `-=` with one removes
+  nothing.
+- **Create it in the constructor**, or in `Awake` for a `MonoBehaviour`: C# does not allow
+  `this` in a field initializer.
+- **It pays off when keys come back**, such as pooled objects. The first use of a key allocates
+  about 200 B on .NET 10, twice as much as a capturing lambda, and later uses normally allocate
+  nothing. For keys that never come back, use `ToAction`.
+- **A garbage collection drops delegates that nothing holds.** A key that is not subscribed
+  during a collection allocates once more at its next use, about 100 B. A subscribed handler
+  stays the same delegate, so `-=` always removes it.
+- **One map per short-lived object can cost more than it saves.** Creating a map takes about
+  370 B and 2 µs on .NET 10, as much as several capturing lambdas.
+- **There is nothing to release.** The map does not keep its keys alive, and a key does not keep
+  the map or its context alive. Keys must be objects and are compared by reference, even when
+  they override `Equals`.
+- **The event itself can still allocate.** Adding a handler to an event that already has one
+  allocates in C#, whichever delegate you add.
+
+A delegate is never reused for another key, so it is safe to call it at any time, any number of
+times and from any thread. A late call can still reach an object that has been recycled in
+the meantime: if the same owner uses the object again, a call from its earlier life runs with
+the right owner and object, but too late.
+
+`RecurringKeyBenchmarks` subscribes, raises the event and unsubscribes for 1,000 objects that
+come back, and gives these times per object:
+
+| Method          | Mean   | Allocated |
+|-----------------|-------:|----------:|
+| CapturingLambda |  85 ns |      96 B |
+| ToAction        |  91 ns |     104 B |
+| Map             | 100 ns |         - |
+| SlotPerItem     |  51 ns |         - |
+
+These are rough numbers from a short run (.NET 10); the first three are within the noise of
+each other. `SlotPerItem` is described [below](#when-a-pooled-object-has-one-owner-at-a-time).
+
+#### When the context is `this`
+
+You need no closure when the handler only needs its own object. Cache the delegate in a field:
+
+```csharp
+class Door {
+    Action? onOpened;
+
+    public void Watch(Lock l) => l.Opened += onOpened ??= HandleOpened;
+    public void Unwatch(Lock l) => l.Opened -= onOpened ??= HandleOpened;
+
+    void HandleOpened() { /* ... */ }
+}
+```
+
+`MemberwiseClone` copies the field too, and the copied delegate still calls the original
+object. If the type can be cloned, check that the delegate belongs to the current object:
+
+```csharp
+Action OnOpened => ReferenceEquals(onOpened?.Target, this) ? onOpened! : onOpened = HandleOpened;
+```
+
+#### When a pooled object has one owner at a time
+
+If you can add a field to the pooled object, store a `ClosureActionSlot` in it. That is
+faster than a map:
+
+```csharp
+class Bullet {
+    readonly ClosureActionSlot<(Gun? gun, Bullet? bullet)> onHit = new(Closure.Action(
+        default((Gun? gun, Bullet? bullet)),
+        static ((Gun? gun, Bullet? bullet) context) => context.gun?.Reclaim(context.bullet!)));
+
+    public event Action? Hit;
+
+    public void Fire(Gun gun) {
+        onHit.Context = (gun, this);
+        Hit += onHit.Action;
+    }
+
+    public void Recycle() {
+        Hit -= onHit.Action;
+        onHit.Context = default; // Do not keep the gun in memory.
+    }
+
+    public void RaiseHit() => Hit?.Invoke();
+}
+```
+
+The slot serves **one owner at a time**, because it has one context. A late call sees the
+newest context, so it can reach the next owner. Use a map when several owners need the same
+object, or when a late call must keep its own context.
 
 ### Warnings about late calls
 
