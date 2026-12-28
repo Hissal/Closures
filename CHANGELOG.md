@@ -1,5 +1,17 @@
 # Changelog
 
+## [1.4.0](https://github.com/Hissal/Closures/compare/1.3.0...1.4.0) (2026-12-28)
+
+
+### Features
+
+* add closure maps that give each key one delegate ([#53](https://github.com/Hissal/Closures/issues/53)) ([bd00ba4](https://github.com/Hissal/Closures/commit/bd00ba4b60b26ba18f91c8d6e368b791ea3bcf10))
+
+
+### Documentation
+
+* record the Unity results for closure maps ([#55](https://github.com/Hissal/Closures/issues/55)) ([c058659](https://github.com/Hissal/Closures/commit/c058659576511d49ee0c34ebff77796a3e05e43f))
+
 ## [1.3.0](https://github.com/Hissal/Closures/compare/1.2.1...1.3.0) (2026-12-23)
 
 
